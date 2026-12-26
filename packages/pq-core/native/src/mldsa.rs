@@ -17,6 +17,86 @@ macro_rules! mldsa_scheme {
     ) => {
         pub(crate) struct $type;
 
+        // The context-taking bodies. Production reaches them only through the
+        // trait below, which fixes the context to empty (ADR 0006 section 3); the
+        // `kat` hooks pass the ACVP context through the same code path.
+        impl $type {
+            pub(crate) fn sign_ctx(
+                private_key: &PrivateKey,
+                message: &[u8],
+                context: &[u8],
+            ) -> Result<Signature, PqError> {
+                if private_key.len() != $sk_bytes {
+                    return Err(PqError::MalformedKey);
+                }
+                if message.len() > MAX_MESSAGE_BYTES {
+                    return Err(PqError::MessageTooLong);
+                }
+
+                let mut signature = vec![0u8; $sig_bytes];
+                let mut signature_len = 0usize;
+                crate::rng::begin_operation();
+                crate::ffi_guard::entered();
+                // SAFETY: every fixed-size input was checked, and the message and
+                // context pointers are valid for their declared lengths.
+                let status = unsafe {
+                    $sign(
+                        signature.as_mut_ptr(),
+                        &mut signature_len,
+                        message.as_ptr(),
+                        message.len(),
+                        context.as_ptr(),
+                        context.len(),
+                        private_key.as_bytes().as_ptr(),
+                    )
+                };
+                let rng_failed = crate::rng::take_operation_failure();
+                if rng_failed || status != 0 || signature_len != $sig_bytes {
+                    signature.zeroize();
+                    return Err(if rng_failed {
+                        PqError::RngFailure
+                    } else {
+                        PqError::InternalError
+                    });
+                }
+
+                Ok(Signature::for_algorithm($algorithm, signature))
+            }
+
+            pub(crate) fn verify_ctx(
+                public_key: &PublicKey,
+                message: &[u8],
+                context: &[u8],
+                signature: &Signature,
+            ) -> Result<bool, PqError> {
+                if public_key.len() != $pk_bytes {
+                    return Err(PqError::MalformedKey);
+                }
+                if signature.len() != $sig_bytes {
+                    return Err(PqError::MalformedSignature);
+                }
+                if message.len() > MAX_MESSAGE_BYTES {
+                    return Err(PqError::MessageTooLong);
+                }
+
+                crate::ffi_guard::entered();
+                // SAFETY: fixed lengths were checked, and the message and context
+                // pointers are valid for their declared lengths.
+                let status = unsafe {
+                    $verify(
+                        signature.as_bytes().as_ptr(),
+                        signature.len(),
+                        message.as_ptr(),
+                        message.len(),
+                        context.as_ptr(),
+                        context.len(),
+                        public_key.as_bytes().as_ptr(),
+                    )
+                };
+                Ok(status == 0)
+            }
+        }
+
         impl SignatureScheme for $type {
             fn keygen(&self) -> Result<RawKeyPair, PqError> {
                 let mut public_key = vec![0u8; $pk_bytes];
@@ -44,41 +124,7 @@ macro_rules! mldsa_scheme {
             }
 
             fn sign(&self, private_key: &PrivateKey, message: &[u8]) -> Result<Signature, PqError> {
-                if private_key.len() != $sk_bytes {
-                    return Err(PqError::MalformedKey);
-                }
-                if message.len() > MAX_MESSAGE_BYTES {
-                    return Err(PqError::MessageTooLong);
-                }
-
-                let mut signature = vec![0u8; $sig_bytes];
-                let mut signature_len = 0usize;
-                crate::rng::begin_operation();
-                crate::ffi_guard::entered();
-                // SAFETY: every fixed-size input was checked. A null context is
-                // valid because its declared length is zero.
-                let status = unsafe {
-                    $sign(
-                        signature.as_mut_ptr(),
-                        &mut signature_len,
-                        message.as_ptr(),
-                        message.len(),
-                        core::ptr::null(),
-                        0,
-                        private_key.as_bytes().as_ptr(),
-                    )
-                };
-                let rng_failed = crate::rng::take_operation_failure();
-                if rng_failed || status != 0 || signature_len != $sig_bytes {
-                    signature.zeroize();
-                    return Err(if rng_failed {
-                        PqError::RngFailure
-                    } else {
-                        PqError::InternalError
-                    });
-                }
-
-                Ok(Signature::for_algorithm($algorithm, signature))
+                Self::sign_ctx(private_key, message, &[])
             }
 
             fn verify(
@@ -87,30 +133,7 @@ macro_rules! mldsa_scheme {
                 message: &[u8],
                 signature: &Signature,
             ) -> Result<bool, PqError> {
-                if public_key.len() != $pk_bytes {
-                    return Err(PqError::MalformedKey);
-                }
-                if signature.len() != $sig_bytes {
-                    return Err(PqError::MalformedSignature);
-                }
-                if message.len() > MAX_MESSAGE_BYTES {
-                    return Err(PqError::MessageTooLong);
-                }
-
-                crate::ffi_guard::entered();
-                // SAFETY: fixed lengths were checked and the context has length zero.
-                let status = unsafe {
-                    $verify(
-                        signature.as_bytes().as_ptr(),
-                        signature.len(),
-                        message.as_ptr(),
-                        message.len(),
-                        core::ptr::null(),
-                        0,
-                        public_key.as_bytes().as_ptr(),
-                    )
-                };
-                Ok(status == 0)
+                Self::verify_ctx(public_key, message, &[], signature)
             }
         }
     };

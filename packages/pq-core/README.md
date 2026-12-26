@@ -50,7 +50,7 @@ packages/pq-core/
     |-- pqclean-source-plan.txt   # Single source of truth for vendored C
     |-- README.md                 # Native build/security details
     |-- examples/
-    |   `-- falcon_interop.rs     # Binary native <-> WASM fixture utility
+    |   `-- cross_runtime.rs      # Native half of the native <-> WASM suite
     |-- src/
     |   |-- error.rs              # Closed nine-variant PqError
     |   |-- falcon.rs             # Safe Falcon keygen/sign/verify
@@ -147,19 +147,19 @@ never converted through JavaScript strings.
 Run these commands from the repository root after building WASM:
 
 ```bash
-# 1. Native signs a binary fixture.
+# 1. Native signs with the committed golden keys.
 cargo run --locked --release \
   --manifest-path packages/pq-core/native/Cargo.toml \
-  --example falcon_interop -- \
-  emit packages/pq-core/browser-tests/artifacts
+  --example cross_runtime -- \
+  emit packages/pq-core/browser-tests/artifacts E
 
-# 2. Chromium verifies native, tests Web Crypto, then signs in WASM.
+# 2. Chromium runs the golden vectors, checks native, then signs in WASM.
 node packages/pq-core/browser-tests/run.mjs
 
-# 3. Native verifies the WASM-generated signature.
+# 3. Native checks what the browser produced.
 cargo run --locked --release \
   --manifest-path packages/pq-core/native/Cargo.toml \
-  --example falcon_interop -- \
+  --example cross_runtime -- \
   verify packages/pq-core/browser-tests/artifacts
 ```
 
@@ -167,6 +167,24 @@ The browser runner additionally performs 1,000 Web Crypto draws, rejects missing
 and all-zero `crypto.getRandomValues`, proves APIs stay locked after failed
 initialization, checks the generated `Uint8Array` declarations, and confirms a
 bit-flipped Falcon signature returns `false`.
+
+## Run the conformance suite
+
+Needs Foundry, and the addon, `pkg/` and `dist/` already built. From the repository root:
+
+```bash
+pnpm --filter @rwa-vault/pq-core vectors:fetch     # downloads and hashes the pinned vectors
+pnpm --filter @rwa-vault/pq-core test:conformance  # every suite, then the report
+```
+
+The report is `packages/pq-core/reports/conformance/report.md`. The command fails if any
+vector fails, or if any expected row is missing, repeated or ran zero cases.
+
+What it lets us say: we execute the published NIST ACVP vector sets. It is not a CAVP or
+CMVP certificate. Falcon is KAT only, because no CAVP programme exists for it yet.
+
+The keys in `vectors/project/v1/` are public test keys. Never use them anywhere else. The
+folder is frozen once merged: a change means a new `v2`.
 
 ## Run repository gates
 
@@ -180,7 +198,7 @@ pnpm format:check
 
 ## CI and branch completion
 
-The workflow defines two Stage 1 checks:
+The workflow defines three checks for this package:
 
 - `pq-native (linux)` and `pq-native (windows)` run formatting, Clippy with all
   warnings denied, release builds, and debug/release tests. Linux also verifies
@@ -188,6 +206,7 @@ The workflow defines two Stage 1 checks:
   oracle.
 - `pq-wasm` performs the strict WASM build and audits, runs headless Chromium,
   enforces both directions of the cross-runtime test, and compiles TypeScript.
+- `pq-conformance` runs the published vectors and uploads the report, never a binary.
 
 Work remains on `codex/module-1` until these checks pass and Stage 1 is reviewed.
 Only then should this branch be merged into `origin/main`; the branch must not be

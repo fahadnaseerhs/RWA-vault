@@ -145,10 +145,7 @@ export function createNativeAdapter(): PqCoreApi {
       }
     },
 
-    async encapsulate(
-      algorithm: PqKemAlgorithm,
-      publicKey: Uint8Array,
-    ): Promise<PqEncapsulation> {
+    async encapsulate(algorithm: PqKemAlgorithm, publicKey: Uint8Array): Promise<PqEncapsulation> {
       try {
         const result = await getAddon().encapsulate(algorithm, Buffer.from(publicKey));
         return {

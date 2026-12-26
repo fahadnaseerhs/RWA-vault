@@ -50,13 +50,16 @@ import argparse
 from pathlib import Path
 import sys
 
-# The three seed-taking entry points named by S2-15, plus the entropy-override
-# scope that makes them work. Any one of these in compiled output means a
+# The seed-taking entry points named by S2-15, the T4 conformance hooks, and the
+# entropy-override scope that makes them work. Any one of these in compiled output means a
 # non-OS entropy path reached the artefact.
 FORBIDDEN_NAMES = (
     "keygen_from_seed",
     "sign_deterministic",
     "encapsulate_with_m",
+    "kat_verify_with_context",
+    "falcon_keygen_from_entropy",
+    "falcon_sign_from_entropy",
     "with_kat_entropy",
 )
 

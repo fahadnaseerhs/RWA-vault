@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,6 +8,10 @@ import { fileURLToPath } from "node:url";
 const browserTests = dirname(fileURLToPath(import.meta.url));
 const packageRoot = resolve(browserTests, "..");
 const artifacts = join(browserTests, "artifacts");
+const partialResults = join(packageRoot, "reports", "conformance", "partial");
+const TARGET = "wasm-chromium";
+// An SLH-DSA signature is 7,856 bytes, 16 KB as hex, and one upload carries every case.
+const MAX_UPLOAD_BYTES = 16 * 1024 * 1024;
 
 const chromeCandidates = [
   process.env.CHROME_BIN,
@@ -27,7 +31,7 @@ const mimeTypes = new Map([
   [".js", "text/javascript; charset=utf-8"],
   [".mjs", "text/javascript; charset=utf-8"],
   [".wasm", "application/wasm"],
-  [".bin", "application/octet-stream"],
+  [".json", "application/json"],
 ]);
 
 function resolveStaticPath(urlPath) {
@@ -43,10 +47,34 @@ async function collect(request) {
   let size = 0;
   for await (const chunk of request) {
     size += chunk.length;
-    if (size > 4_096) throw new Error("artifact body exceeds 4 KiB");
+    if (size > MAX_UPLOAD_BYTES) throw new Error("upload exceeds 16 MiB");
     chunks.push(chunk);
   }
   return Buffer.concat(chunks);
+}
+
+/** Complete the browser's counts with what only this side knows, and store them. */
+async function writeResults(body) {
+  const plan = await readFile(join(packageRoot, "native", "pqclean-source-plan.txt"), "utf8");
+  const commit = /^commit\|(\w+)$/m.exec(plan)?.[1];
+  if (!commit) throw new Error("pqclean-source-plan.txt names no commit");
+  const rows = JSON.parse(body).rows.map((row) => ({
+    ...row,
+    sourceVersion:
+      row.source === "E" ? "vectors/project/v1" : "live signatures over Sources A, B and E",
+    implementation: row.algorithm.startsWith("slh-dsa")
+      ? "slh-dsa 0.1.0 (crates.io)"
+      : `PQClean ${commit}`,
+    target: TARGET,
+    skip: 0,
+    notes: [],
+  }));
+  await mkdir(partialResults, { recursive: true });
+  const document = { runner: "browser", target: TARGET, rows, skippedGroups: [] };
+  await writeFile(
+    join(partialResults, `browser.${TARGET}.json`),
+    `${JSON.stringify(document, null, 2)}\n`,
+  );
 }
 
 function startServer() {
@@ -69,9 +97,13 @@ function startServer() {
         response.writeHead(204).end();
         return;
       }
-      const upload = /^\/artifacts\/(wasm-public|wasm-signature)\.bin$/.exec(url.pathname);
-      if (request.method === "POST" && upload) {
-        await writeFile(join(artifacts, `${upload[1]}.bin`), await collect(request));
+      if (request.method === "POST" && url.pathname === "/artifacts/wasm-cases.json") {
+        await writeFile(join(artifacts, "wasm-cases.json"), await collect(request));
+        response.writeHead(204).end();
+        return;
+      }
+      if (request.method === "POST" && url.pathname === "/results") {
+        await writeResults(await collect(request));
         response.writeHead(204).end();
         return;
       }
@@ -152,16 +184,19 @@ async function findChrome() {
 }
 
 const declarations = await readFile(join(packageRoot, "pkg", "rwa_vault_pq_core.d.ts"), "utf8");
-for (const api of ["publicKey", "privateKey", "falconSign", "falconVerify"]) {
-  const declaration = declarations.split("\n").find((line) => line.includes(api));
-  if (!declaration || !declaration.includes("Uint8Array") || declaration.includes("string")) {
+// S1-14: bytes cross as Uint8Array. The only string any binding takes is the algorithm name.
+for (const api of ["publicKey", "privateKey", "sign", "verify", "encapsulate", "decapsulate"]) {
+  const pattern = new RegExp(`(readonly |export function )${api}\\b`);
+  const declaration = declarations.split("\n").find((line) => pattern.test(line));
+  const withoutName = declaration?.replace("algorithm: string", "");
+  if (!withoutName?.includes("Uint8Array") || withoutName.includes("string")) {
     throw new Error(`${api} is not a Uint8Array-only binding: ${declaration ?? "missing"}`);
   }
 }
 
-await stat(join(artifacts, "message.bin"));
-await stat(join(artifacts, "native-public.bin"));
-await stat(join(artifacts, "native-signature.bin"));
+await stat(join(artifacts, "native-cases.json"));
+// A stale answer from an earlier run must not be mistaken for this one's.
+await rm(join(artifacts, "wasm-cases.json"), { force: true });
 
 const server = await startServer();
 const profile = await mkdtemp(join(tmpdir(), "rwa-pq-chromium-"));
@@ -172,9 +207,8 @@ try {
   if (!stdout.includes('data-status="passed"')) {
     throw new Error(`browser acceptance failed:\n${stdout}`);
   }
-  await stat(join(artifacts, "wasm-public.bin"));
-  await stat(join(artifacts, "wasm-signature.bin"));
-  console.log("browser verified native and emitted a WASM Falcon fixture");
+  await stat(join(artifacts, "wasm-cases.json"));
+  console.log(/<pre id="result">([^<]*)/.exec(stdout)?.[1] ?? "browser suite passed");
 } finally {
   await new Promise((resolvePromise) => server.close(resolvePromise));
   await rm(profile, { force: true, recursive: true });

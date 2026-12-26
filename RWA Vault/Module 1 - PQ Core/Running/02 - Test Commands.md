@@ -72,20 +72,34 @@ pnpm --filter @rwa-vault/pq-core lint
 
 ---
 
-## 4. TypeScript contract tests (placeholder)
+## 4. TypeScript contract and golden tests
 
 ```bash
 pnpm --filter @rwa-vault/pq-core test
 ```
 
-This runs:
+**What it does:** Runs the same calls through the Node addon and the WASM build, then checks the addon against every golden vector.
+
+**Needs first:** `pnpm pq:addon`, `pnpm pq:wasm` and `pnpm --filter @rwa-vault/pq-core build`.
+
+---
+
+## 4b. Conformance suite (published vectors)
+
 ```bash
-node --test dist/__tests__/contract.test.js
+pnpm --filter @rwa-vault/pq-core vectors:fetch
+pnpm --filter @rwa-vault/pq-core test:conformance
 ```
 
-**Current status:** The test file doesn't exist yet — this is part of S3-13 (deferred to Stage 4/7 when CI is set up). Running this now will error with "file not found."
+**What it does:** Downloads the published test vectors and checks their hashes. It then runs them against every runtime and writes `packages/pq-core/reports/conformance/report.md`.
 
-**What it will do eventually:** End-to-end tests that load the native adapter, call every API method, and verify the outputs match expected types and byte sizes. These tests exercise the full stack: TypeScript → napi addon → Rust core → vendored C.
+**Expected output:** the last line starts with `PASS:` and shows `0 fail`. The skipped cases are parameter sets and modes we do not ship.
+
+**Needs first:** the three builds from section 4, plus Foundry and Chrome.
+
+**What it means practically:** our code gives the published NIST answers, and native, Node and browser agree. It is not a NIST certificate.
+
+**Time:** about 85 seconds once built.
 
 ---
 
@@ -126,7 +140,8 @@ cargo build --release --manifest-path packages/pq-core/native/pqctl/Cargo.toml
 | `cargo test --manifest-path packages/pq-core/native/Cargo.toml` | Rust core: all 6 algorithms, metadata, errors | ~5–15s | Yes |
 | `pnpm --filter @rwa-vault/pq-core typecheck` | TypeScript types consistency | ~2s | Yes |
 | `pnpm --filter @rwa-vault/pq-core lint` | ESLint code quality | ~1s | Yes |
-| `pnpm --filter @rwa-vault/pq-core test` | TS contract tests (placeholder) | — | No (not yet written) |
+| `pnpm --filter @rwa-vault/pq-core test` | Contract and golden tests, addon and WASM | ~5s | Yes, once built |
+| `pnpm --filter @rwa-vault/pq-core test:conformance` | Published vectors on every runtime | ~85s | Yes, once built |
 | `cargo build --release -p rwa-vault-pq-core-napi` | Addon compiles | ~10–30s | Yes |
 | `cargo build --release -p rwa-vault-pq-core-pqctl` | pqctl compiles | ~10–30s | Yes |
 

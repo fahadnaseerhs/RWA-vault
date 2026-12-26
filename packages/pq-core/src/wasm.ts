@@ -14,7 +14,6 @@ import type {
   PqSignatureAlgorithm,
   PqSignatureMetadata,
 } from "./types.js";
-import { readFile } from "node:fs/promises";
 import { pqErrorFromCode } from "./errors.js";
 import { SIGNATURE_METADATA, KEM_METADATA } from "./metadata.js";
 
@@ -44,11 +43,7 @@ interface WasmModule {
   signatureMetadata(algorithm: string): Record<string, unknown>;
   kemKeygen(algorithm: string): WasmKeyPairLike;
   encapsulate(algorithm: string, publicKey: Uint8Array): WasmEncapsulationLike;
-  decapsulate(
-    algorithm: string,
-    privateKey: Uint8Array,
-    ciphertext: Uint8Array,
-  ): Uint8Array;
+  decapsulate(algorithm: string, privateKey: Uint8Array, ciphertext: Uint8Array): Uint8Array;
   kemMetadata(algorithm: string): Record<string, unknown>;
 }
 
@@ -75,12 +70,16 @@ function wrapWasmError(error: unknown): never {
 export function createWasmAdapter(): PqCoreApi {
   return {
     async init(): Promise<void> {
-      const mod = await import("../pkg/rwa_vault_pq_core.js") as unknown as WasmModule;
-      // Node has no fetch for file:// URLs, so read the wasm-pack web-target
-      // artifact from disk and hand the bytes to the initialiser directly.
+      const mod = (await import("../pkg/rwa_vault_pq_core.js")) as unknown as WasmModule;
       const wasmUrl = new URL("../pkg/rwa_vault_pq_core_bg.wasm", import.meta.url);
-      const wasmBytes = await readFile(wasmUrl);
-      await mod.default(wasmBytes);
+      if (wasmUrl.protocol === "file:") {
+        // Node: it has no fetch for file:// URLs, so read the bytes from disk. Imported here
+        // and not at the top of the file, because a browser has no node:fs to import.
+        const { readFile } = await import("node:fs/promises");
+        await mod.default(await readFile(wasmUrl));
+      } else {
+        await mod.default(wasmUrl);
+      }
       mod.init();
       wasm = mod;
     },
@@ -142,10 +141,7 @@ export function createWasmAdapter(): PqCoreApi {
       }
     },
 
-    async encapsulate(
-      algorithm: PqKemAlgorithm,
-      publicKey: Uint8Array,
-    ): Promise<PqEncapsulation> {
+    async encapsulate(algorithm: PqKemAlgorithm, publicKey: Uint8Array): Promise<PqEncapsulation> {
       try {
         const enc = getWasm().encapsulate(algorithm, publicKey);
         const result: PqEncapsulation = {

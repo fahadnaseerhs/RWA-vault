@@ -5,8 +5,8 @@
 //! key material crosses as a JS string (S1-14).
 
 use crate::{
-    algorithms, metadata, AlgorithmKind, PqAlgorithm, PqError, PrivateKey, PublicKey, Signature,
-    Ciphertext,
+    algorithms, metadata, AlgorithmKind, Ciphertext, PqAlgorithm, PqError, PrivateKey, PublicKey,
+    Signature,
 };
 use core::sync::atomic::{AtomicBool, Ordering};
 use wasm_bindgen::prelude::*;
@@ -137,11 +137,7 @@ pub fn keygen(algorithm: &str) -> Result<WasmKeyPair, JsValue> {
 }
 
 #[wasm_bindgen]
-pub fn sign(
-    algorithm: &str,
-    private_key: &[u8],
-    message: &[u8],
-) -> Result<Vec<u8>, JsValue> {
+pub fn sign(algorithm: &str, private_key: &[u8], message: &[u8]) -> Result<Vec<u8>, JsValue> {
     require_initialised()?;
     let alg = parse_algorithm(algorithm)?;
     require_signature(alg)?;
@@ -177,8 +173,16 @@ pub fn signature_metadata(algorithm: &str) -> Result<JsValue, JsValue> {
     let row = metadata(alg);
     let obj = js_sys::Object::new();
     let _ = js_sys::Reflect::set(&obj, &"algorithm".into(), &row.identifier.into());
-    let _ = js_sys::Reflect::set(&obj, &"publicKeyBytes".into(), &(row.public_key_bytes as u32).into());
-    let _ = js_sys::Reflect::set(&obj, &"privateKeyBytes".into(), &(row.private_key_bytes as u32).into());
+    let _ = js_sys::Reflect::set(
+        &obj,
+        &"publicKeyBytes".into(),
+        &(row.public_key_bytes as u32).into(),
+    );
+    let _ = js_sys::Reflect::set(
+        &obj,
+        &"privateKeyBytes".into(),
+        &(row.private_key_bytes as u32).into(),
+    );
     let _ = js_sys::Reflect::set(
         &obj,
         &"signatureBytes".into(),
@@ -204,15 +208,12 @@ pub fn kem_keygen(algorithm: &str) -> Result<WasmKeyPair, JsValue> {
 }
 
 #[wasm_bindgen]
-pub fn encapsulate(
-    algorithm: &str,
-    public_key: &[u8],
-) -> Result<WasmEncapsulation, JsValue> {
+pub fn encapsulate(algorithm: &str, public_key: &[u8]) -> Result<WasmEncapsulation, JsValue> {
     require_initialised()?;
     let alg = parse_algorithm(algorithm)?;
     require_kem(alg)?;
-    let enc = algorithms::encapsulate(alg, &PublicKey::new(public_key.to_vec()))
-        .map_err(js_error)?;
+    let enc =
+        algorithms::encapsulate(alg, &PublicKey::new(public_key.to_vec())).map_err(js_error)?;
     Ok(WasmEncapsulation {
         ciphertext: enc.ciphertext().as_bytes().to_vec(),
         shared_secret: enc.shared_secret().as_bytes().to_vec(),
@@ -244,8 +245,16 @@ pub fn kem_metadata(algorithm: &str) -> Result<JsValue, JsValue> {
     let row = metadata(alg);
     let obj = js_sys::Object::new();
     let _ = js_sys::Reflect::set(&obj, &"algorithm".into(), &row.identifier.into());
-    let _ = js_sys::Reflect::set(&obj, &"publicKeyBytes".into(), &(row.public_key_bytes as u32).into());
-    let _ = js_sys::Reflect::set(&obj, &"privateKeyBytes".into(), &(row.private_key_bytes as u32).into());
+    let _ = js_sys::Reflect::set(
+        &obj,
+        &"publicKeyBytes".into(),
+        &(row.public_key_bytes as u32).into(),
+    );
+    let _ = js_sys::Reflect::set(
+        &obj,
+        &"privateKeyBytes".into(),
+        &(row.private_key_bytes as u32).into(),
+    );
     let _ = js_sys::Reflect::set(
         &obj,
         &"ciphertextBytes".into(),

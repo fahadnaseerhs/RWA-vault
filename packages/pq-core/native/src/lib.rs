@@ -35,7 +35,10 @@ pub use algorithms::{
 pub use error::PqError;
 pub use falcon::{falcon_keygen, falcon_sign, falcon_verify, FalconKeyPair, MAX_MESSAGE_BYTES};
 #[cfg(feature = "kat")]
-pub use kat::{encapsulate_with_m, keygen_from_seed, sign_deterministic};
+pub use kat::{
+    encapsulate_with_m, falcon_keygen_from_entropy, falcon_sign_from_entropy,
+    kat_verify_with_context, keygen_from_seed, sign_deterministic,
+};
 pub use metadata::{metadata, AlgorithmKind, AlgorithmMetadata, PqAlgorithm, ALGORITHM_METADATA};
 pub use types::{Ciphertext, PrivateKey, PublicKey, SharedSecret, Signature};
 
@@ -58,12 +61,12 @@ compile_error!("the `kat` feature must not be enabled in an optimised build");
 ///
 /// The script reads the built artefacts and proves no object member or archive
 /// symbol index carries a deterministic hook. These doctests prove the other
-/// half from the consumer's side: without the `kat` feature the three entry
+/// half from the consumer's side: without the `kat` feature the six entry
 /// points do not resolve, so no downstream crate can call one however it links.
 ///
 /// A `compile_fail` doctest passes when the snippet fails to compile for *any*
 /// reason, including a mistyped crate path, so this one runs first and must
-/// succeed. It is what makes the three below evidence rather than tautology.
+/// succeed. It is what makes the six below evidence rather than tautology.
 ///
 /// ```
 /// let _ = rwa_vault_pq_core::keygen;
@@ -80,6 +83,18 @@ compile_error!("the `kat` feature must not be enabled in an optimised build");
 ///
 /// ```compile_fail
 /// let _ = rwa_vault_pq_core::encapsulate_with_m;
+/// ```
+///
+/// ```compile_fail
+/// let _ = rwa_vault_pq_core::kat_verify_with_context;
+/// ```
+///
+/// ```compile_fail
+/// let _ = rwa_vault_pq_core::falcon_keygen_from_entropy;
+/// ```
+///
+/// ```compile_fail
+/// let _ = rwa_vault_pq_core::falcon_sign_from_entropy;
 /// ```
 #[cfg(not(feature = "kat"))]
 pub mod deterministic_hooks_are_absent {}

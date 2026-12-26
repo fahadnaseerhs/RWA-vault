@@ -1,6 +1,6 @@
 ---
 tags: [rwa-vault, m1, decisions]
-updated: 2026-11-22
+updated: 2026-12-25
 ---
 # M1 Decisions Log
 
@@ -28,5 +28,10 @@ A running record of decisions made for M1. Open items live in [[Open Questions f
 | [[Questions/Q01 - Where do the prebuilt addon binaries live\|Q01]] | D — no prebuilds for MS1; Rust mandatory; S3-05 descoped | 2026-11-22, Fahad Naseer |
 | [[Questions/Q02 - Does the contract test run in Node only\|Q02]] | A — contract-equivalence test runs in Node only | 2026-11-22, Fahad Naseer |
 | [[Questions/Q03 - SLH-DSA signing split across adapters\|Q03]] | B — keep native/WASM SLH-DSA sign split; S3-10 encodes it; fix deferred | 2026-11-24, Fahad Naseer |
+| [[Questions/Q04 - Do the ACVP signature tests use a context string\|Q04]] | A — accept a context in test-only code; production keeps an empty context | 2026-12-25, Fahad Naseer |
+| [[Questions/Q05 - How do we feed fixed randomness to Falcon for its KAT\|Q05]] | A — two test-only functions that take fixed randomness | 2026-12-25, Fahad Naseer |
+| [[Questions/Q06 - What replaces the missing PQClean rsp files\|Q06]] | A — compare hashes with PQClean's published nistkat-sha256 | 2026-12-25, Fahad Naseer |
+| [[Questions/Q07 - What must the second-opinion library match\|Q07]] | A — compare only what is repeatable, with the library unmodified | 2026-12-25, Fahad Naseer |
+| [[Questions/Q08 - What does Foundry check for Falcon before T6\|Q08]] | A — structure only in T4; signature verification in T6 | 2026-12-25, Fahad Naseer |
 
 Up: [[Module 1 - PQ Core]] · Related: [[Open Questions for Fahad]], [[ADR Index]]

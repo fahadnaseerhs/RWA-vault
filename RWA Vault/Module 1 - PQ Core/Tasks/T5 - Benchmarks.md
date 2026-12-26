@@ -5,14 +5,14 @@ module: M1
 stage: 5
 status: blocked
 agent: coder
-assignee: "Fawaz Asif (ASS01 FAW)"
+assignee: "Fahad Naseer (version 1, reassigned 2026-12-25)"
 progress: 0/12
 depends_on: [M1-T3]
 unblocked_by: []
 thread: "none yet"
-spec: "[[Specs/M1 Task Breakdown]]"
+spec: "[[Specs/T5 - Benchmarks Build Spec]]"
 tags: [rwa-vault, m1, task]
-updated: 2026-11-22
+updated: 2026-12-25
 ---
 # 📋 T5 — Benchmarks
 
