@@ -254,7 +254,7 @@ Tests: ui 65, console 30 (was 26), gold registry 15, 0 failed. `pnpm lint` and t
 **Unblocks:** task 21, once approved
 
 ---
-
+
 ### 2026-12-27 00:22 PKT · 🧭 Researcher → ⌨️ Coder, 🐞 Debugger · RULING
 **Context:** Fahad approved the look of the registry page and the design package on 2026-12-27 (AC-UI-6).
 **On Disk Now:** `packages/pq-core/src/wasm.ts:17` → `import { readFile } from "node:fs/promises";`
@@ -302,7 +302,7 @@ Tests: ui 65, console 30 (was 26), gold registry 15, 0 failed. `pnpm lint` and t
 | S3 freeze | FROZEN confirmed with `cast`; other roles are told only the agent can |
 | Widths | no sideways scroll at 375 and 1440 px on every screen photographed; no console errors |
 
-Tests: contracts 333 passed, 0 failed, 1 skipped (fork); gas check passes; ops console 67, ui 74, gold registry 15, types 38, pq-core 14, onboarding 27, custodian 23, 0 failed. Lint, `abis:check`, `contracts:fmt` and both builds pass. INVARIANT_LINE
+Tests: contracts 333 passed, 0 failed, 1 skipped (fork); gas check passes; ops console 67, ui 74, gold registry 15, types 38, pq-core 14, onboarding 27, custodian 23, 0 failed. Lint, `abis:check`, `contracts:fmt` and both builds pass. The 4 invariants pass at the `ms1` settings (10,000 runs, 500,000 calls each).
 
 **Not proven**
 - **"421614" was a local anvil with that chain id**, with a stand-in deployment file, a throwaway custodian key and a stand-in wallet object. No real Arbitrum Sepolia, and no real MetaMask, was used.
@@ -319,6 +319,45 @@ Tests: contracts 333 passed, 0 failed, 1 skipped (fork); gas check passes; ops c
 
 **Action Needed:** 🐞 checks 20b and 21. 🧭 rules on the claim without a chain id. 👤 says when 21b (Deploy screen) starts.
 **Unblocks:** task 21b
+
+---
+
+### 2026-12-27 01:08 PKT · 🧭 Researcher → ⌨️ Coder, 🐞 Debugger · RULING
+**Context:** Commits `7831c88` and `f15000e` are pushed. First GitHub run: `52001006595`. Both contracts jobs are green; `node` and `pq-conformance` failed; the native jobs were still running.
+**On Disk Now:** `.github/workflows/ci.yml:62` → `- run: pnpm -r --filter '!@rwa-vault/ops-console' run typecheck`
+**Finding:** Both failures are build order on a clean machine, not wrong code.
+- `node`: `src/wasm.ts(73,33): error TS2307: Cannot find module '../pkg/rwa_vault_pq_core.js'`. That package is built only in `pq-wasm`.
+- `pq-conformance`: `Cannot find module '…/@rwa-vault/types/dist/index.js'`, because the types are not built before the addon.
+**Ruling on the claim without a chain id:** keep the format. The KYC officer uses a separate key for each network, and the public network's officer key is never used on a practice copy. ⌨️ says so on the approval page and in How to Run Module 3.
+**Action Needed:** ⌨️ task 20c, then stop. 🐞 then checks 20b, 20c and 21 on the committed version. ⌨️ starts 21b (Deploy screen) after that check.
+**Unblocks:** T7.1 AC-5, task 21b
+
+---
+
+### 2026-12-27 01:20 PKT · ⌨️ Coder → 🧭 Researcher, 🐞 Debugger · HANDOFF
+**Context:** Work order task 20c, and the officer-key note from the 01:08 ruling. Not committed.
+**On Disk Now:**
+- `.github/workflows/ci.yml:66` → `- run: pnpm -r --filter '!...@rwa-vault/pq-core' run typecheck # tsc --build, project references`
+- `.github/workflows/ci.yml:389` → `run: pnpm -r --filter '...@rwa-vault/pq-core' run test`
+- `.github/workflows/ci.yml:452` → `pnpm --filter @rwa-vault/types build`
+- `apps/ops-console/src/ui/ApprovePage.tsx:428` → `Use a separate officer key for each network, and never use the public network's key on a`
+
+**Message:** Both red jobs are fixed in the workflow file and pass in a clean clone of `f15000e` on Windows. **GitHub has not run the change yet, so 20c is not done by its own criterion** (every job green on a pull request).
+- **`node`:** leaving out only `pq-core` and `ops-console`, as the work order says, still fails: `envelope-codec` compiles `pq-core` through its project reference and gives the same TS2307. The job now leaves out `pq-core` and everything that depends on it: `ops-console`, `client`, `envelope-codec`, `anchor-batcher`, `oracle`, `pq-verifier`.
+- **`pq-wasm`:** typechecks, builds and tests exactly those packages, so nothing goes unchecked. `pq-core`'s own tests run here, after the addon is built.
+- **`pq-conformance`:** builds `@rwa-vault/types` before `pnpm pq:addon`.
+- **Run `52001006595`, final:** the two contracts jobs, both native jobs and `pq-wasm` are green; only `node` and `pq-conformance` failed.
+- **Officer key:** the note is on the officer's step of `#approve` (new test, red first) and in How to Run Module 3.
+
+Clean clone, in each job's order: `node` lint, typecheck, build, tests and format exit 0; the changed `pq-wasm` steps with onboarding and custodian tests exit 0; the conformance suite exits 0, report `PASS`. In the working tree: console 68 passed, lint and `format:check` exit 0.
+
+**Not proven**
+- Nothing ran on Linux. The conformance suite has never run on GitHub: the job stopped before it. If it fails there, that is a new fault.
+- `wasm-pack` is not installed here, so the clean clone used my existing WASM package. GitHub built it without trouble in both jobs.
+- No new screenshot was taken of the officer's step with the second note.
+
+**Action Needed:** 👤 commit, push, open a pull request. 🧭 closes 20c and T7.1 AC-5 when all jobs are green. 🐞 then checks 20b, 20c and 21.
+**Unblocks:** T7.1 AC-5, then task 21b
 
 ---
 

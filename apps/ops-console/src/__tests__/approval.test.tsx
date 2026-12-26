@@ -219,6 +219,12 @@ describe("the four steps", () => {
     await waitFor(() => expect(seen).toEqual([signed]));
   });
 
+  it("2: the officer is told to keep one key per network, because the claim names no chain", async () => {
+    setup("officer", asked);
+    await screen.findByText(/Use a separate officer key for each network/);
+    expect(screen.getByText(/never use the public network's key on a practice copy/)).toBeTruthy();
+  });
+
   it("2: the officer cannot sign for an identity that the wallet does not own", async () => {
     const { sent } = setup("officer", asked, { ownedByWallet: false });
     await screen.findByText(/does not belong to this wallet/);

@@ -148,6 +148,9 @@ Connect with the **agent** or the **submitter** key: a browser wallet, or on anv
 3. Investor: opens that link, "Add the signature", then sends the link to the agent.
 4. Agent: opens or pastes the link, "Register the investor". "Approved" appears only when the chain's `isVerified` is true.
 
+> [!warning] One officer key per network
+> The officer's signature does not name the network. The KYC officer uses a separate key for each network, and the public network's officer key is never used on a practice copy.
+
 **Freeze a lot** (`#freeze`, S3): agent only, with a reason that stays public. It stops new tokens; only the owners can undo it.
 
 On Arbitrum Sepolia (421614) the console refuses the practice custodian key, and a valuation source that does not say "simulated custodian". The page there needs `contracts/deployments/421614.json`, which does not exist yet.

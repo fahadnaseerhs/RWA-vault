@@ -117,6 +117,7 @@ Fahad ruled that no person uses a command line ([[Questions/Q32 - Is the custodi
 | **19b** | `packages/ui` from the [[Screen Design Guide]]; existing console restyled with it | after batch 4 |
 | **20** | S6 public gold registry page, then **stop for Fahad's approval of the look** (AC-UI-6) | built; **look approved by Fahad 2026-12-27** |
 | **20b** | **First:** make `packages/pq-core/src/wasm.ts` load in a browser as well as in Node. Done when the console builds, and step 2 checks a real slip in a real browser without a stand-in; all `pq-core` tests still pass | now |
+| **20c** | **First now:** make GitHub's checks green. (1) `node` job: leave `pq-core` out of typecheck, build and test, as is done for `ops-console`; its WASM package is built only in `pq-wasm`. (2) `pq-conformance` job: build `@rwa-vault/types` before `pnpm pq:addon`. Done when every job of run `52001006595`'s workflow is green on a pull request | now |
 | **21** | S4 investor approval and the simulated slip ([[Specs/T5.3a - Investor Approval and Slip on Arbitrum\|T5.3a spec]]), S3 freeze, S2 checked on 421614 | after 20b |
 | **21b** | S7 Deploy screen ([[Specs/T5.4 - Deploy Screen Spec\|Deploy screen spec]]) | after 21 |
 | **22** | S1 custodian desk and its local signing program ([[Specs/T8.6 - Custodian Research and Desk Design\|T8.6 research]]) | after 21b |

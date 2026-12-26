@@ -10,6 +10,8 @@ updated: 2026-12-27
 ---
 
 ### 2026-12-27
+- **2026-12-27:** GitHub workflow order fixed for the `node` and `pq-conformance` jobs (task 20c), passing in a clean clone; waiting for a GitHub run. → [[Threads/Thread - T7 Acceptance & MS1 Readiness|Thread T7]]
+- **2026-12-27:** M3 work pushed (`f15000e`). First GitHub run: contracts green, two jobs fail on build order (work order task 20c). → [[Threads/Thread - T7 Acceptance & MS1 Readiness|Thread T7]]
 - **2026-12-27:** Investor approval and freeze screens built, submitter screen made ready for Arbitrum Sepolia, browser loader fault fixed; proven on local chains, waiting for the Debugger. → [[Threads/Thread - T7 Acceptance & MS1 Readiness|Thread T7]]
 - **2026-12-27:** Researcher VERIFY ✅: T5.2, T7.2 and T8.2 done, batches 1 to 4 closed; T7.1 waits for GitHub's checks. Q36 decided. README rewritten. → [[Threads/Thread - T7 Acceptance & MS1 Readiness|Thread T7]]
 - **2026-12-27:** Shared design package, restyled console and public gold registry page built on the local chain, waiting for Fahad's approval of the look; a Module 1 loader fault that breaks the console in browsers was found. → [[Threads/Thread - T7 Acceptance & MS1 Readiness|Thread T7]]

@@ -424,6 +424,10 @@ function Sign({
         In this version the check is simulated. Keep documents and names out of this page: only the
         country number is stored.
       </Notice>
+      <Notice>
+        Use a separate officer key for each network, and never use the public network's key on a
+        practice copy. The signature does not say which network it is for.
+      </Notice>
       <Field
         label="Country of the investor"
         hint={COUNTRY_HINT}
