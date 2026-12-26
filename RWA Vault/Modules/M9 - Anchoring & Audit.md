@@ -15,6 +15,7 @@ status: not-started
 - [ ] Proof service that serves `{leaf, proof, epoch}`
 - [ ] Independent Rust CLI verifier that works fully offline
 - [ ] Epoch-gap handling: after a stall, the next anchor carries the accumulated leaves and the gap is visible in the epoch numbers
+- [ ] Anchor each slip book checkpoint as a leaf, and verify its ordered SHA-256 proofs offline ([[Specs/T8.5 - Slip Book Protocol Implementation|slip book protocol]] §5.6)
 
 ## MS2 demo (week 11)
 ONCHAINID claim → mock PKR 5,000 deposit → Falcon-512 deposit intent signed in the browser (WASM) → shares minted (rounded against the depositor) → envelope hash anchored within 60 s → Merkle proof verified offline.

@@ -10,9 +10,11 @@ import {IReserveAttestationSource} from "./interfaces/IReserveAttestationSource.
  * @dev Clause 1 is verified OFF-chain (M2 verifier or `pqctl`); the submitter refuses to
  *      submit on failure, so on-chain clause 1 trusts the submitter (ADR 0027 disclosure).
  *      There is deliberately no signature check and no "verified" flag here, and no
- *      reserve, freshness or supply judgement: clauses 2-4 belong to `AssetRegistry.admit`.
- *      The sequence guard only stops a trusted-key typo overwriting a newer pending
- *      attestation. `envelopeHash` is opaque (its digest is M2 T3.8's call); M9 anchors it
+ *      reserve, freshness-window or supply judgement: clauses 2-4 belong to
+ *      `AssetRegistry.admit`. What is refused here protects this contract's own record, which
+ *      the console and the agent read between submit and admit (T0.7 §4, §4.1, C8): a
+ *      sequence that does not increase, a valuation dated after the current block, and an
+ *      envelope that was already submitted. `envelopeHash` is opaque (its digest is M2 T3.8's call); M9 anchors it
  *      from {AttestationSubmitted}. Immutable owner (ADR 0025). This contract does not
  *      know the registry: the seam stays one-way (ADR 0017).
  */
@@ -22,6 +24,7 @@ contract CustodianAttestationSource is IReserveAttestationSource {
 
     mapping(bytes32 => ReserveAttestation) private _latest;
     mapping(bytes32 => bytes32) private _envelopeHash;
+    mapping(bytes32 => bool) private _usedEnvelopes;
     mapping(address => bool) private _submitters;
 
     event SubmitterAdded(address indexed account);
@@ -42,6 +45,8 @@ contract CustodianAttestationSource is IReserveAttestationSource {
     error EmptyAssetId();
     error MissingEnvelopeHash();
     error SequenceNotIncreasing(uint64 submitted, uint64 latest);
+    error ValuationInFuture(uint64 valuationTs, uint64 blockTime);
+    error EnvelopeAlreadySubmitted(bytes32 envelopeHash);
 
     modifier onlyOwner() {
         if (msg.sender != owner) revert NotOwner(msg.sender);
@@ -78,7 +83,7 @@ contract CustodianAttestationSource is IReserveAttestationSource {
      * @notice Records an attestation whose envelope the caller has verified off-chain.
      * @dev `reserve == 0` is accepted: a custodian saying "zero" is information.
      * @param att the attestation decoded from the envelope.
-     * @param envelopeHash the 32-byte digest of the signed envelope (non-zero).
+     * @param envelopeHash the 32-byte digest of the signed envelope (non-zero, never used before).
      */
     function submitAttestation(ReserveAttestation calldata att, bytes32 envelopeHash) external {
         if (!_submitters[msg.sender]) revert NotAuthorisedSubmitter(msg.sender);
@@ -86,7 +91,10 @@ contract CustodianAttestationSource is IReserveAttestationSource {
         if (envelopeHash == bytes32(0)) revert MissingEnvelopeHash();
         uint64 latestSeq = _latest[att.assetId].seq;
         if (att.seq <= latestSeq) revert SequenceNotIncreasing(att.seq, latestSeq);
+        if (att.valuationTs > block.timestamp) revert ValuationInFuture(att.valuationTs, uint64(block.timestamp));
+        if (_usedEnvelopes[envelopeHash]) revert EnvelopeAlreadySubmitted(envelopeHash);
 
+        _usedEnvelopes[envelopeHash] = true;
         _latest[att.assetId] = att;
         _envelopeHash[att.assetId] = envelopeHash;
         emit AttestationSubmitted(att.assetId, att.seq, att.reserve, att.valuationTs, envelopeHash, msg.sender);

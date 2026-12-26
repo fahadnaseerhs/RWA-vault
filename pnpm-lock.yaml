@@ -40,6 +40,55 @@ importers:
         specifier: workspace:*
         version: link:../../packages/config
 
+  apps/gold-registry:
+    dependencies:
+      '@rwa-vault/types':
+        specifier: workspace:*
+        version: link:../../packages/types
+      '@rwa-vault/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      '@tanstack/react-query':
+        specifier: 5.59.0
+        version: 5.59.0(react@18.3.1)
+      react:
+        specifier: 18.3.1
+        version: 18.3.1
+      react-dom:
+        specifier: 18.3.1
+        version: 18.3.1(react@18.3.1)
+      viem:
+        specifier: 2.21.0
+        version: 2.21.0(typescript@5.9.3)
+    devDependencies:
+      '@rwa-vault/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@testing-library/dom':
+        specifier: 10.4.0
+        version: 10.4.0
+      '@testing-library/react':
+        specifier: 16.0.1
+        version: 16.0.1(@testing-library/dom@10.4.0)(@types/react-dom@18.3.1)(@types/react@18.3.12)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      '@types/react':
+        specifier: 18.3.12
+        version: 18.3.12
+      '@types/react-dom':
+        specifier: 18.3.1
+        version: 18.3.1
+      '@vitejs/plugin-react':
+        specifier: 4.3.3
+        version: 4.3.3(vite@5.4.10(@types/node@20.19.43))
+      jsdom:
+        specifier: 25.0.1
+        version: 25.0.1
+      vite:
+        specifier: 5.4.10
+        version: 5.4.10(@types/node@20.19.43)
+      vitest:
+        specifier: 2.1.4
+        version: 2.1.4(@types/node@20.19.43)(jsdom@25.0.1)
+
   apps/ops-console:
     dependencies:
       '@rwa-vault/pq-core':
@@ -48,6 +97,9 @@ importers:
       '@rwa-vault/types':
         specifier: workspace:*
         version: link:../../packages/types
+      '@rwa-vault/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       '@tanstack/react-query':
         specifier: 5.59.0
         version: 5.59.0(react@18.3.1)
@@ -135,6 +187,46 @@ importers:
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
+
+  packages/ui:
+    dependencies:
+      '@fontsource-variable/bodoni-moda':
+        specifier: 6.0.0
+        version: 6.0.0
+      '@fontsource-variable/dm-sans':
+        specifier: 6.0.0
+        version: 6.0.0
+    devDependencies:
+      '@rwa-vault/config':
+        specifier: workspace:*
+        version: link:../config
+      '@testing-library/dom':
+        specifier: 10.4.0
+        version: 10.4.0
+      '@testing-library/react':
+        specifier: 16.0.1
+        version: 16.0.1(@testing-library/dom@10.4.0)(@types/react-dom@18.3.1)(@types/react@18.3.12)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      '@types/react':
+        specifier: 18.3.12
+        version: 18.3.12
+      '@types/react-dom':
+        specifier: 18.3.1
+        version: 18.3.1
+      jsdom:
+        specifier: 25.0.1
+        version: 25.0.1
+      react:
+        specifier: 18.3.1
+        version: 18.3.1
+      react-dom:
+        specifier: 18.3.1
+        version: 18.3.1(react@18.3.1)
+      vite:
+        specifier: 5.4.10
+        version: 5.4.10(@types/node@20.19.43)
+      vitest:
+        specifier: 2.1.4
+        version: 2.1.4(@types/node@20.19.43)(jsdom@25.0.1)
 
   services/anchor-batcher:
     dependencies:
@@ -486,6 +578,12 @@ packages:
   '@eslint/plugin-kit@0.4.1':
     resolution: {integrity: sha512-43/qtrDUokr7LJqoF2c3+RInu/t4zfrpYdoSDfYyhg52rwLV6TnOvdG4fXm7IkSB3wErkcmJS9iEhjVtOSEjjA==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
+
+  '@fontsource-variable/bodoni-moda@6.0.0':
+    resolution: {integrity: sha512-GZzd3eTezwHWBPZ5xxlEkTIi/hZF3cyViyf0L3xvhLcBWg6PzLu30gtuUPUMMOIR2hxuMIB0BMUBcNyn5ZeMMw==}
+
+  '@fontsource-variable/dm-sans@6.0.0':
+    resolution: {integrity: sha512-4sap7Cq1XKLu7z6Gf2C8+S6uuaUt8m9OJ2uC64agNtA6TVzDkqziPjj2I4A703RBj2Rj/7H7n45ToDKcV5EbFA==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -1968,6 +2066,10 @@ snapshots:
     dependencies:
       '@eslint/core': 0.17.0
       levn: 0.4.1
+
+  '@fontsource-variable/bodoni-moda@6.0.0': {}
+
+  '@fontsource-variable/dm-sans@6.0.0': {}
 
   '@humanfs/core@0.19.2':
     dependencies:

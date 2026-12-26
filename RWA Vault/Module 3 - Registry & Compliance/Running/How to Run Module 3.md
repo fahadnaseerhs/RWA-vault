@@ -5,27 +5,30 @@ tags: [rwa-vault, m3, running]
 
 M3 is a **Foundry** project under `contracts/`, deliberately outside the pnpm workspace (Foundry has its own toolchain). All commands below are run from `contracts/` unless noted.
 
+> [!note] Checked 2026-12-24 from a clean clone on Windows
+> - Commands are written for a Unix shell: use Git Bash on Windows. `jq` is also needed.
+
 ## Prerequisites
 - **Foundry** (`forge`, `anvil`, `cast`). Install: `curl -L https://foundry.paradigm.xyz | bash` then `foundryup`. Where that host is blocked, `npm i -g @foundry-rs/forge @foundry-rs/anvil @foundry-rs/cast` installs the same binaries.
-- **Two compilers** (Q23 = A): `0.8.17` for the vendored `onchain-id` only, `0.8.26` for everything else. `contracts/foundry.toml` pins them per path with `compilation_restrictions`; Foundry downloads both on first build. If `binaries.soliditylang.org` is blocked, put the GitHub release binaries at `~/.svm/0.8.17/solc-0.8.17` and `~/.svm/0.8.26/solc-0.8.26` and build with `FOUNDRY_OFFLINE=true`.
+- **One compiler**, `0.8.26`; Foundry downloads it on first build. If `binaries.soliditylang.org` is blocked, put the GitHub release binary at `~/.svm/0.8.26/solc-0.8.26` and build with `FOUNDRY_OFFLINE=true`.
 
 ## 1. Fetch submodules (first time, or after clone)
 ```bash
 git submodule update --init --recursive
 ```
-**What it does:** pulls `contracts/lib/forge-std`, `contracts/lib/openzeppelin-contracts` (5.1.0) and `contracts/lib/onchain-id` (tag `2.2.1`, `a483cda`, unmodified). `contracts/remappings.txt` maps `forge-std/`, `@openzeppelin/contracts/` and `@onchain-id/solidity/` to them.
+**What it does:** pulls `contracts/lib/forge-std` and `contracts/lib/openzeppelin-contracts` (5.1.0). `onchain-id` is not a submodule: it is copied into `contracts/src/vendor/onchain-id/` (ADR `0031`). An old `contracts/lib/onchain-id` folder is unused.
 
 ## 2. Build
 ```bash
 cd contracts && forge build
 ```
-**Expected:** `Compiler run successful!`. `out/Identity.sol/Identity.json` and `out/ClaimIssuer.sol/ClaimIssuer.json` are built by `0.8.17`; every file under `src/`, `test/` and `script/` except `src/identity/vendor/` by `0.8.26`.
+**Expected:** `Compiler run successful!`.
 
 ## 3. Test
 ```bash
 cd contracts && forge test
 ```
-**Expected (2026-10-28):** `Ran 11 test suites: 194 tests passed, 0 failed`. The six `ERC3643AcceptanceTest` guarantees run unchanged against the real suite in `test/tokens/ERC3643AcceptanceImpl.t.sol`.
+**Expected (2026-12-24):** 307 tests pass (304 unit, 3 invariant) and 1 is skipped. The skipped one runs a real Safe on a local fork; set `M3_FORK_RPC_URL` to an Arbitrum Sepolia RPC to include it. The six `ERC3643AcceptanceTest` guarantees run unchanged against the real suite in `test/tokens/ERC3643AcceptanceImpl.t.sol`.
 
 Run a single group:
 ```bash
@@ -42,23 +45,41 @@ Three invariants over random mint / burn / transfer / attest / freeze / unfreeze
 
 ## 5. Gas snapshot (T7.2)
 ```bash
-forge snapshot
+forge test --match-path test/gas/M3Gas.t.sol --isolate          # writes contracts/snapshots/M3Gas.json
+FORGE_SNAPSHOT_CHECK=true forge test --match-path test/gas/M3Gas.t.sol --isolate   # CI check
 ```
-Writes `.gas-snapshot`; diff it in PRs to catch regressions on `mint`/`transfer`/`admit`.
+Always run `M3Gas.t.sol` with `--isolate`: a bare `forge test` without `--isolate` overwrites `contracts/snapshots/M3Gas.json` with warm non-isolated values. CI excludes `test/gas/M3Gas.t.sol` from the non-isolated `forge test` step and runs it only under `--isolate` with `FORGE_SNAPSHOT_CHECK=true`.
 
 ## 6. Local devnet + deploy (T5.1)
 Inputs come from the environment only (T5.1 spec §1). On anvil, the well-known anvil test keys are fine; never use them anywhere else.
 ```bash
 anvil &                                         # local chain on :8545
-export M3_OWNER_PK=<anvil key 0>  M3_AGENT_PK=<anvil key 1>  M3_KYC_ISSUER_PK=<anvil key 2>
+export M3_OWNER_PK=<anvil key 0>  M3_AGENT_PK=<anvil key 1>  M3_KYC_ISSUER_PK=<anvil key 2>  M3_SUBMITTER_PK=<anvil key 4>
 export M3_OWNER=$(cast wallet address $M3_OWNER_PK) \
        M3_AGENT=$(cast wallet address $M3_AGENT_PK) \
+       M3_SUBMITTER=$(cast wallet address $M3_SUBMITTER_PK) \
        M3_KYC_ISSUER_KEY=$(cast wallet address $M3_KYC_ISSUER_PK) \
        M3_ASSET_REF=gold-lot-001 M3_TOKEN_NAME="QORA Gold Lot 001" M3_TOKEN_SYMBOL=qXAU-001
 # optional: M3_VALUATION_WINDOW (default 86400), M3_IDENTITY_STORAGE (reuse shared storage)
 forge script script/DeployM3.s.sol --rpc-url local --broadcast
 ```
-**What it does:** deploys and wires topics (seeded with `KYC_TOPIC`) → KYC `ClaimIssuer` → trusted issuers → identity storage → identity registry → asset registry (τ set) → custodian attestation source → compliance + `AssetLiveModule` → token (binds compliance itself), unpauses the token last, runs `verifyWiring` (reverts `WiringMismatch("<what>")`), and writes `contracts/deployments/<chainid>.json`. It does **not** register an asset or call `setTokenFor`; that happens at onboarding (T6.1a). Off anvil, `M3_OWNER` must be a contract (`OwnerMustBeContract`); without `M3_OWNER_PK` the owner calls are printed as `to / data` for the multisig.
+**Four different keys (D3).** Owner, agent, submitter and KYC issuer must be four different addresses, or the script stops with `RolesNotDistinct` before sending anything. Only `smoke()` and the submitter's own command need `M3_SUBMITTER_PK`.
+
+**What it does:** deploys and wires topics (seeded with `KYC_TOPIC`) → KYC `ClaimIssuer` → trusted issuers → identity storage → identity registry → asset registry (τ set) → custodian attestation source → compliance + `AssetLiveModule` → token (binds compliance itself), unpauses the token last, runs `verifyWiring` (reverts `WiringMismatch("<what>")`), and writes `contracts/deployments/<chainid>.json`. It does **not** register an asset or call `setTokenFor`; that happens at onboarding (T6.1a). Off anvil, `M3_OWNER` must be a contract (`OwnerMustBeContract`); without `M3_OWNER_PK` the owner calls are printed and written to `contracts/deployments/<chainid>.owner-calls.json`, and the token stays paused.
+
+**With a multisig owner** (Safe 1.4.1, 2 of 3; the chain must already have the Safe contracts):
+```bash
+# 0. once, before the deploy: create the Safe and use the printed address as M3_OWNER
+forge script script/OwnerBatch.s.sol --sig "createSafe(address[3],uint256)" "[<owner1>,<owner2>,<owner3>]" 1 --rpc-url local --broadcast
+# 1. deploy as above, without M3_OWNER_PK
+# 2. print the hash; two owners each sign it on their own machine: cast wallet sign --no-hash <hash>
+forge script script/OwnerBatch.s.sol --sig "hash()" --rpc-url local
+# 3. send all owner calls as one transaction
+M3_OWNER_SIGNATURES=<sig1>,<sig2> forge script script/OwnerBatch.s.sol --sig "execute()" --rpc-url local --broadcast
+# 4. unpause and check the wiring; safe to run again
+forge script script/DeployM3.s.sol --sig "finalize()" --rpc-url local --broadcast
+```
+Steps 2 and 3 also run the `setTokenFor` call that onboarding asks for (exit 2 in §7).
 
 **Smoke (anvil only):** `forge script script/DeployM3.s.sol --sig "smoke()" --rpc-url local --broadcast` deploys, then onboards a FIXTURE lot end to end and prints `SMOKE OK: FIXTURE lot LIVE, supply 999900000000000000000`.
 
@@ -86,8 +107,13 @@ forge script script/DeployM3.s.sol --rpc-url local --broadcast
 forge script script/VerifyWallet.s.sol --sig "run(address,uint16)" $(cast wallet address $M3_WALLET_PK) 586 --rpc-url local --broadcast
 # 3. a signed custodian attestation (from the repo root; anvil only). --ts takes now, stale, or Unix seconds
 node scripts/onboard/make-fixture-attestation.mjs --asset gold-lot-002 --reserve 999900000000000000000 --seq 1 --ts now
-# 4. onboard (from the repo root). Without --broadcast it is a dry run that sends nothing
+# 4. onboard (from the repo root). Without --broadcast it is a dry run that sends nothing.
+#    With both M3_AGENT_PK and M3_SUBMITTER_PK set, one person rehearses both roles
 node scripts/onboard/run.mjs contracts/script/input/gold-lot-002.json --broadcast
+```
+**As two people:** the agent runs step 4 without `M3_SUBMITTER_PK` and stops at exit 5. The submitter then runs this with only `M3_SUBMITTER_PK` set, and the agent repeats step 4:
+```bash
+node scripts/onboard/run.mjs contracts/script/input/gold-lot-002.json --submit --broadcast
 ```
 Use `node scripts/onboard/run.mjs` when the exit code matters: `pnpm m3:onboard` runs the same thing but pnpm turns every non-zero exit into `1`.
 
@@ -97,7 +123,7 @@ Step 3 writes only under `contracts/.onboard/` (gitignored), so a rehearsal leav
 
 **What it does.** Stage 1 (Node) validates the input with the T6.0 validator, checks the custodian's ML-DSA-65 signature against the custodian key (the committed `contracts/script/input/custodian.mldsa65.pub`, or on anvil the devnet key from step 3), whose `keccak256` must match `custodianKeyHash` in the `custodian.json` beside it, and writes `contracts/.onboard/<slug>.verified.json`. Stage 2 is `forge script script/OnboardAsset.s.sol` (no `--ffi`): pre-flight checks, then register → bind (`setTokenFor`, owner) → submit attestation → admit → mint, reading on-chain state first so a re-run continues instead of failing. It ends with a receipt (state, reserve, supply, seq, valuationTs, provider balance, envelope hash, the transaction hashes) and, on a FIXTURE lot, `MS1 FIXTURE ATTESTATION — NOT INDEPENDENTLY VERIFIED`.
 
-**Exit codes** (of `node scripts/onboard/run.mjs`). `0` done (or "already live"), `1` the input file is invalid (every issue is listed as `<json pointer>: <message>`), `2` waiting for the owner multisig to call `setTokenFor` (the `to / data` is printed; re-run after it confirms), `3` the attestation was rejected before anything was sent (`BadAttestationSig`, `AttestationForOtherChain`, `AttestationForOtherAsset`, `CustodianKeyMismatch`, `CustodianKeyMissing`, `MalformedAttestation`), `4` the forge stage stopped on a named error, for example `ProviderNotVerified(0x…)` (run `VerifyWallet` first) or `AdmitRejected(…, "This valuation is 48 hours old; the limit is 24 hours. …")`. Nothing is sent when it exits 1, 3 or 4.
+**Exit codes** (of `node scripts/onboard/run.mjs`). `0` done (or "already live"), `1` the input file is invalid (every issue is listed as `<json pointer>: <message>`), `2` waiting for the owner multisig to call `setTokenFor` (the `to / data` is printed; re-run after it confirms), `3` the attestation was rejected before anything was sent (`BadAttestationSig`, `AttestationForOtherChain`, `AttestationForOtherAsset`, `CustodianKeyMismatch`, `CustodianKeyMissing`, `MalformedAttestation`), `4` the forge stage stopped on a named error, for example `ProviderNotVerified(0x…)` (run `VerifyWallet` first) or `AdmitRejected(…, "This valuation is 48 hours old; the limit is 24 hours. …")`. `AttestationMismatch(…)` means the record on chain is not what the custodian signed: stop and report it. `5` waiting for the submitter, `6` after sending, the registry does not hold the verified attestation, `7` the RPC cannot be reached (`RpcUnreachable`; the message says whether anything was sent). Nothing is sent when it exits 1 or 3, or when it exits 4 on a pre-flight check.
 
 **Check it against the chain:**
 ```bash
@@ -110,11 +136,21 @@ cast call $(jq -r .token deployments/31337.json) 'totalSupply()(uint256)' --rpc-
 **Tests:** `forge test --match-path test/registry/OnboardAsset.t.sol` (stage 2) and `pnpm test:onboard` (stage 1, needs `pnpm pq:addon`).
 
 ### 7b. The same onboarding in the console (T6.1b)
-One-time, from the repo root, after §7's setup: `pnpm pq:wasm` (pq-core's WASM verifier; needs `cargo install wasm-pack --version 0.13.1 --locked`, the `wasm32-unknown-unknown` target and clang) and `pnpm --filter @rwa-vault/pq-core build`. After steps 1–3 of §7 (the page bundles `contracts/deployments/<chainid>.json` and the custodian key when it starts):
+One-time, from the repo root, after §7's setup: `pnpm pq:wasm` (pq-core's WASM verifier; needs `cargo install wasm-pack --version 0.13.1 --locked`, the `wasm32-unknown-unknown` target and clang) and `pnpm --filter @rwa-vault/pq-core build`. After steps 1 and 3 of §7 (step 2, `VerifyWallet`, is not needed: approve the provider on the `#approve` page below; the page bundles `contracts/deployments/<chainid>.json` and the custodian key when it starts):
 ```bash
 pnpm --filter @rwa-vault/ops-console dev        # http://localhost:5173
 ```
-Connect with the **agent** key: a browser wallet, or on anvil only "Anvil dev key" with anvil key 1 (the owner key is refused). Then: **1 Asset** paste `contracts/script/input/gold-lot-002.json` (Next waits until the provider is KYC-verified) → **2 Attestation** load `contracts/.onboard/gold-lot-002.seq1.att.json` (the custodian signature is checked in the browser) → **3 Admit** "Register asset", then give the shown `to / data` to the owner multisig (on anvil: `cast send <to> <data> --rpc-url local --private-key $M3_OWNER_PK`) and press "Re-check", then "Submit attestation and admit" once clauses 1–4 are ticked → **4 Mint** → receipt with `supply ≤ reserve` ✅. The page can only register, submit an attestation, admit and mint.
+Connect with the **agent** or the **submitter** key: a browser wallet, or on anvil only "Anvil test key" with anvil key 1 (agent) or 4 (submitter). Any other key is refused. Each person opens the page with their own key. Then: **1 Asset** paste `contracts/script/input/gold-lot-002.json` (Next waits until the provider is KYC-verified) → **2 Attestation** load `contracts/.onboard/gold-lot-002.seq1.att.json` (the custodian signature is checked in the browser) → **3 Admit** "Register asset", then give the shown `to / data` to the owner multisig (on anvil: `cast send <to> <data> --rpc-url local --private-key $M3_OWNER_PK`) and press "Re-check", then, once clauses 1–4 are ticked, the submitter presses "Submit attestation" and the agent presses "Admit" → **4 Mint** → receipt with `supply ≤ reserve` ✅. This page can only register, submit an attestation, admit and mint.
+
+**Approve an investor** (`http://localhost:5173/#approve`, T5.3a). Three people, each in their own browser; on anvil the investor is key 3, the KYC officer key 2, the agent key 1:
+1. Investor: "Create my identity", then copy the link to the KYC officer.
+2. KYC officer: opens the link, enters the country number (Pakistan is 586), ticks the box, "Sign the approval" (free, sends nothing), then sends the new link back to the investor.
+3. Investor: opens that link, "Add the signature", then sends the link to the agent.
+4. Agent: opens or pastes the link, "Register the investor". "Approved" appears only when the chain's `isVerified` is true.
+
+**Freeze a lot** (`#freeze`, S3): agent only, with a reason that stays public. It stops new tokens; only the owners can undo it.
+
+On Arbitrum Sepolia (421614) the console refuses the practice custodian key, and a valuation source that does not say "simulated custodian". The page there needs `contracts/deployments/421614.json`, which does not exist yet.
 
 Where GitHub downloads are blocked, `pnpm pq:wasm` fails while wasm-pack tries to install `wasm-bindgen` itself. Install it yourself, then build without the auto-install (from `packages/pq-core`; the `wasm-opt` step is skipped, and the unoptimised package is fine for MS1):
 ```bash
@@ -124,6 +160,40 @@ WASM32_UNKNOWN_UNKNOWN_CLANG=clang RUSTFLAGS="-C link-arg=--error-unresolved-sym
 ```
 
 Tests: `pnpm --filter @rwa-vault/ops-console test` (component tests; the WASM clause-1 test runs when `pnpm pq:wasm` has been built).
+
+### 7d. The public gold registry page (T6.4, S6)
+Read-only, no wallet. After §6 and §7, from the repo root:
+```bash
+pnpm install && pnpm --filter @rwa-vault/gold-registry typecheck   # also builds packages/types and packages/ui
+pnpm --filter @rwa-vault/gold-registry dev                         # http://localhost:5174
+```
+It shows chain 31337 unless `VITE_CHAIN_ID` says otherwise; `VITE_RPC_URL` replaces the node address. The contract addresses come from `contracts/deployments/<chainid>.json`.
+Tests: `pnpm --filter @rwa-vault/ui test` and `pnpm --filter @rwa-vault/gold-registry test`.
+
+### 7c. Custodian desk and re-attestation (T8)
+The custodian key and slip book live **outside the git repo** (default `~/.qora-custodian`, or `--dir <path>`). The operator commands (`m3:attest`) never read a custodian private key.
+```bash
+# 1. Custodian generates an ML-DSA-65 keypair outside the repo (once)
+pnpm m3:custodian keygen --dir /path/outside/repo/custodian
+
+# 2. Custodian signs the next slip (book assigns seq; --seq and --reserve are forbidden)
+pnpm m3:custodian sign --dir /path/outside/repo/custodian --asset gold-lot-002 --gross 1000000000000000000000 --fineness 9999
+
+# 3. Verify any envelope using only the public key dir; inspect or rebuild the slip book
+pnpm m3:custodian verify <envelope.att.json> --pub /path/to/pub
+pnpm m3:custodian book gold-lot-002 --dir /path/outside/repo/custodian [--rebuild]
+pnpm m3:custodian void --dir /path/outside/repo/custodian --asset gold-lot-002 --seq <n> --reason "..."
+# a voided slip was posted anyway (VOID_SLIP_ON_CHAIN): acknowledge it before the next slip can be signed
+pnpm m3:custodian ack  --dir /path/outside/repo/custodian --asset gold-lot-002 --seq <n> --reason "..."
+
+# 4. Submitter posts (M3_SUBMITTER_PK only); agent re-attests a LIVE asset (M3_AGENT_PK only)
+#    Without --broadcast both run every check, print what would be sent, and send nothing
+M3_SUBMITTER_PK=... M3_CUSTODIAN_PUB_DIR=/path/to/pub pnpm m3:attest submit <envelope.att.json> --broadcast
+M3_AGENT_PK=...     M3_CUSTODIAN_PUB_DIR=/path/to/pub pnpm m3:attest admit  <envelope.att.json> --broadcast
+```
+`m3:attest admit` refuses non-`LIVE` assets (use `m3:onboard` for initial admission). On Windows, `0600` file permissions are not enforced; keep the custodian folder restricted to your user account only.
+
+Tests: `pnpm test:custodian` (needs `pnpm pq:addon`).
 
 ## 8. The "bypass" demo (T6.3)
 The chain refuses on its own; no script or console is involved. After §7 (the provider, anvil account 3, holds the lot), from `contracts/`:
@@ -141,12 +211,12 @@ The automated version is `forge test --match-path test/registry/BypassTest.t.sol
 ## Where things live
 ```
 contracts/
-├── foundry.toml          toolchain config (solc 0.8.26 + 0.8.17 for onchain-id, optimizer 200)
-├── remappings.txt        forge-std/ , @openzeppelin/contracts/ , @onchain-id/solidity/
+├── foundry.toml          toolchain config (solc 0.8.26, optimizer 200)
+├── remappings.txt        forge-std/ , @openzeppelin/contracts/
 ├── lib/                  submodules
 ├── src/                  access, identity, registry, compliance, tokens
 ├── test/                 unit, acceptance, invariant and script tests
-├── script/               DeployM3, VerifyWallet, OnboardAsset; input/ = example lot + devnet custodian key
+├── script/               DeployM3, OwnerBatch, VerifyWallet, OnboardAsset; input/ = example lot + devnet custodian key
 └── deployments/          <chainid>.json written by DeployM3 (31337 is gitignored)
 scripts/onboard/          stage 1 of `pnpm m3:onboard` (Node: validate, verify ML-DSA-65, fixture generator)
 ```

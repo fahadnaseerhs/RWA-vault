@@ -67,6 +67,7 @@ contract Token is ERC20, IERC3643, OwnerAgentRoles {
     error ForcedTransferNotScheduled(bytes32 id);
     error ForcedTransferTimelocked(bytes32 id, uint64 eta);
     error ForcedTransferAlreadyScheduled(bytes32 id);
+    error RecoverySameWallet(address wallet);
     error RecoveryIdentityMismatch(address lostWallet, address investorOnchainID);
     error RecoveryKeyNotOnIdentity(address newWallet);
     error NothingToRecover(address lostWallet);
@@ -291,6 +292,8 @@ contract Token is ERC20, IERC3643, OwnerAgentRoles {
         onlyOwner
         returns (bool)
     {
+        // Moving a wallet to itself would end by deleting the holder's own identity record (Q34).
+        if (newWallet == lostWallet) revert RecoverySameWallet(lostWallet);
         if (address(_identityRegistry.identity(lostWallet)) != investorOnchainID) {
             revert RecoveryIdentityMismatch(lostWallet, investorOnchainID);
         }

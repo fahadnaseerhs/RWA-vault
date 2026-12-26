@@ -1,0 +1,479 @@
+/*
+ * The look of every QORA screen (vault: Screen Design Guide §1). This is the only file in the
+ * repository that may name a colour or a font (AC-UI-1). Colours are written as six-digit hex
+ * so that contrast.test.ts can check each text colour against the background (AC-UI-2).
+ */
+@import "@fontsource-variable/bodoni-moda/opsz.css";
+@import "@fontsource-variable/dm-sans/index.css";
+
+:root {
+  --q-background: #000000;
+  --q-text: #ffffff;
+  --q-text-second: #b5b5b5;
+  /* Separates; carries no meaning, so it may be faint. */
+  --q-line: #383838;
+  /* Edges of things you can use: at least 3:1. */
+  --q-edge: #858585;
+
+  /* Gold itself, the main button and the current step. Nothing else. */
+  --q-gold: #d9b14a;
+  --q-gold-bright: #fae3a0;
+  --q-gold-dim: #7a6029;
+
+  --q-live: #62d48f;
+  --q-pending: #b5b5b5;
+  --q-frozen: #8ab8ff;
+  --q-warning: #ff9a4d;
+  --q-error: #ff7d78;
+
+  --q-font-heading: "Bodoni Moda Variable", "Bodoni MT", Didot, serif;
+  --q-font: "DM Sans Variable", system-ui, sans-serif;
+
+  --q-1: 0.5rem;
+  --q-2: 1rem;
+  --q-3: 1.5rem;
+  --q-4: 2.5rem;
+  --q-5: 4rem;
+  --q-6: 6rem;
+
+  --q-small: 0.9375rem;
+  --q-body: 1.0625rem;
+  --q-large: 1.375rem;
+  --q-figure: clamp(2rem, 1.4rem + 1.9vw, 3.25rem);
+  --q-heading: clamp(3rem, 1.6rem + 6vw, 7.5rem);
+
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--q-background);
+  color: var(--q-text);
+  font: 400 var(--q-body) / 1.5 var(--q-font);
+  font-variant-numeric: tabular-nums lining-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+p,
+dl,
+dd,
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+h1 {
+  font: 400 var(--q-heading) / 0.98 var(--q-font-heading);
+  font-optical-sizing: auto;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+h2,
+h3 {
+  font: 500 var(--q-large) / 1.25 var(--q-font);
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.25em;
+  text-decoration-thickness: 1px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--q-text);
+  outline-offset: 3px;
+}
+
+/* ── Frame ─────────────────────────────────────────────────────────────── */
+
+.q-page {
+  max-width: 90rem;
+  margin: 0 auto;
+  padding: 0 clamp(1rem, 4vw, 4rem) var(--q-5);
+}
+
+.q-masthead {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--q-3);
+  padding: var(--q-2) 0;
+  border-bottom: 1px solid var(--q-line);
+}
+
+.q-name {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.q-area {
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.q-network,
+.q-area,
+.q-hint,
+.q-note {
+  color: var(--q-text-second);
+}
+
+/* ── Buttons and links ─────────────────────────────────────────────────── */
+
+.q-button {
+  min-height: 2.875rem;
+  padding: 0.625rem 1.375rem;
+  border: 1px solid var(--q-edge);
+  border-radius: 0;
+  background: transparent;
+  color: var(--q-text);
+  font: 500 var(--q-body) / 1.4 var(--q-font);
+  cursor: pointer;
+}
+
+.q-button-main:enabled {
+  border-color: var(--q-gold);
+  background: var(--q-gold);
+  color: var(--q-background);
+}
+
+.q-button-main:enabled:hover {
+  border-color: var(--q-gold-bright);
+  background: var(--q-gold-bright);
+}
+
+.q-button-second:enabled:hover {
+  border-color: var(--q-text);
+}
+
+.q-button:disabled {
+  border-style: dashed;
+  color: var(--q-text-second);
+  cursor: not-allowed;
+}
+
+.q-button-text {
+  min-height: 1.75rem;
+  padding: 0;
+  border: 0;
+  color: var(--q-text-second);
+  font-size: var(--q-small);
+  font-weight: 400;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+
+.q-button-text:hover {
+  color: var(--q-text);
+}
+
+.q-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--q-2);
+}
+
+/* ── Fields ────────────────────────────────────────────────────────────── */
+
+.q-field {
+  display: grid;
+  gap: var(--q-1);
+}
+
+.q-field label {
+  font-weight: 500;
+}
+
+.q-field input,
+.q-field textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 0.6875rem 0.875rem;
+  border: 1px solid var(--q-edge);
+  border-radius: 0;
+  background: transparent;
+  color: var(--q-text);
+  font: inherit;
+}
+
+.q-field textarea {
+  resize: vertical;
+}
+
+.q-field input[type="file"] {
+  color: var(--q-text-second);
+}
+
+.q-field input[type="file"]::file-selector-button {
+  margin-right: 1rem;
+  padding: 0.25rem 0.875rem;
+  border: 1px solid var(--q-edge);
+  border-radius: 0;
+  background: transparent;
+  color: var(--q-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.q-hint {
+  font-size: var(--q-small);
+}
+
+.q-tick {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  cursor: pointer;
+}
+
+.q-tick input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0.15rem 0 0;
+  accent-color: var(--q-text);
+}
+
+/* ── Steps ─────────────────────────────────────────────────────────────── */
+
+.q-steps {
+  display: grid;
+}
+
+.q-steps li {
+  display: flex;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--q-line);
+  color: var(--q-text-second);
+}
+
+.q-steps .is-done {
+  color: var(--q-text);
+}
+
+.q-steps .is-current {
+  border-top-color: var(--q-gold);
+  color: var(--q-gold);
+  font-weight: 500;
+}
+
+.q-step-number {
+  min-width: 1ch;
+}
+
+.q-step-done {
+  color: var(--q-text-second);
+}
+
+/* ── States ────────────────────────────────────────────────────────────── */
+
+.q-states {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  vertical-align: bottom;
+}
+
+.q-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--q-state);
+  font-weight: 600;
+}
+
+.q-state::before {
+  content: "";
+  width: 0.625rem;
+  height: 0.625rem;
+  background: currentcolor;
+}
+
+.q-state-live {
+  --q-state: var(--q-live);
+}
+
+.q-state-pending,
+.q-state-unregistered {
+  --q-state: var(--q-pending);
+}
+
+.q-state-frozen {
+  --q-state: var(--q-frozen);
+}
+
+.q-state-stale {
+  --q-state: var(--q-warning);
+}
+
+/* ── Data ──────────────────────────────────────────────────────────────── */
+
+.q-row {
+  display: grid;
+  grid-template-columns: minmax(8rem, 15rem) minmax(0, 1fr);
+  gap: 0.25rem var(--q-3);
+  padding: 0.875rem 0;
+  border-top: 1px solid var(--q-line);
+}
+
+.q-row dt {
+  color: var(--q-text-second);
+}
+
+.q-row dd {
+  overflow-wrap: anywhere;
+}
+
+.q-note {
+  display: block;
+  font-size: var(--q-small);
+}
+
+.q-hex {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 1rem;
+}
+
+.q-hex a {
+  font-size: var(--q-small);
+}
+
+.q-said {
+  color: var(--q-text-second);
+  font-size: var(--q-small);
+}
+
+/* ── Notices and checks ────────────────────────────────────────────────── */
+
+.q-notice {
+  --q-tone: var(--q-text);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 1rem;
+  padding: 0.875rem 0;
+  border-top: 1px solid var(--q-tone);
+  border-bottom: 1px solid var(--q-line);
+  overflow-wrap: anywhere;
+}
+
+.q-notice-warning {
+  --q-tone: var(--q-warning);
+}
+
+.q-notice-error {
+  --q-tone: var(--q-error);
+}
+
+.q-notice-word {
+  color: var(--q-tone);
+  font-weight: 600;
+}
+
+.q-check {
+  display: grid;
+  grid-template-columns: 4.25rem minmax(0, 1fr);
+  gap: 0 1rem;
+  padding: 0.625rem 0;
+  border-top: 1px solid var(--q-line);
+  overflow-wrap: anywhere;
+}
+
+.q-check-word {
+  font-weight: 600;
+}
+
+.is-ok > .q-check-word {
+  color: var(--q-live);
+}
+
+.is-bad > .q-check-word {
+  color: var(--q-error);
+}
+
+/* ── Preview dialog ────────────────────────────────────────────────────── */
+
+.q-dialog {
+  width: min(40rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: var(--q-3);
+  border: 1px solid var(--q-edge);
+  border-radius: 0;
+  background: var(--q-background);
+  color: var(--q-text);
+  overflow-y: auto;
+}
+
+.q-dialog[open] {
+  display: grid;
+  gap: var(--q-3);
+}
+
+.q-dialog::backdrop {
+  background: var(--q-background);
+  opacity: 0.8;
+}
+
+/* ── The bar made of grains ────────────────────────────────────────────── */
+
+.q-bar canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 0.46;
+}
+
+/* Keys that tie a written figure to the grains it stands for. */
+.q-key {
+  display: inline-block;
+  width: 0.625rem;
+  height: 0.625rem;
+  margin-right: 0.625rem;
+  background: var(--q-gold);
+}
+
+.q-key-dim {
+  background: var(--q-gold-dim);
+}
+
+.q-key-all {
+  background: linear-gradient(90deg, var(--q-gold) 50%, var(--q-gold-dim) 50%);
+}
+
+@media (max-width: 40rem) {
+  .q-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .q-button:not(.q-button-text) {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

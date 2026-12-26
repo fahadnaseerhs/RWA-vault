@@ -654,6 +654,11 @@ export const tokenAbi = [
     name: "RecoveryKeyNotOnIdentity",
     inputs: [{ name: "newWallet", type: "address", internalType: "address" }],
   },
+  {
+    type: "error",
+    name: "RecoverySameWallet",
+    inputs: [{ name: "wallet", type: "address", internalType: "address" }],
+  },
   { type: "error", name: "TokenAlreadyPaused", inputs: [] },
   { type: "error", name: "TokenNotPaused", inputs: [] },
   { type: "error", name: "TokenPaused", inputs: [] },

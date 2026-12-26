@@ -1,8 +1,14 @@
-import { metadataHash, validateOnboardingInput, type OnboardingInput } from "@rwa-vault/types";
+import {
+  metadataHash,
+  validateOnboardingInput,
+  valuationSourceProblem,
+  type OnboardingInput,
+} from "@rwa-vault/types";
+import { Button, Check, DataList, DataRow, Field, HexValue, Notice, TextArea } from "@rwa-vault/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import type { OnboardingChain } from "../onboarding/chain.js";
-import { Check, Problem } from "./common.js";
+import { Problem } from "./common.js";
 
 /**
  * Step 1 — the lot (T6 spec §4.2). The same validator as the script; Next stays disabled
@@ -28,6 +34,8 @@ export function AssetStep({
     }
   }
   if (input) {
+    const source = valuationSourceProblem(input.valuationBasis.source, chain.chainId);
+    if (source) issues.push(source);
     if (input.attestations.length !== 1) issues.push("MS1 takes exactly one attestation.");
     if (
       BigInt(input.grossWeight) * BigInt(input.fineness) !==
@@ -49,46 +57,67 @@ export function AssetStep({
   const ready = !!input && issues.length === 0 && verified.data === true;
 
   return (
-    <section>
+    <section className="step">
       <h2>1. Asset</h2>
-      <label>
-        Onboarding input (JSON)
-        <textarea
-          aria-label="Onboarding input"
-          rows={14}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-        />
-      </label>
-      <input
+      <Field
+        label="Load input file"
         type="file"
         accept="application/json"
-        aria-label="Load input file"
         onChange={async (e) => {
           const f = e.target.files?.[0];
           if (f) setText(await f.text());
         }}
       />
+      <TextArea
+        label="Onboarding input"
+        hint="Loaded from the file, or paste the JSON here."
+        rows={12}
+        spellCheck={false}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
       {issues.length > 0 && (
-        <ul className="issues">
-          {issues.map((i) => (
-            <li key={i}>{i}</li>
-          ))}
-        </ul>
+        <Notice kind="error" role="status">
+          <ul>
+            {issues.map((i) => (
+              <li key={i}>{i}</li>
+            ))}
+          </ul>
+        </Notice>
       )}
       {input && (
-        <ul className="checks">
-          <Check ok={verified.data === true}>
-            Provider wallet {input.providerWallet} is KYC-verified
-            {verified.data === false && " — run VerifyWallet first (How to Run §6)"}
-          </Check>
-          <li>metadataHash {metadataHash(input)}</li>
-        </ul>
+        <>
+          <DataList label="Lot">
+            <DataRow name="Lot">{input.assetId}</DataRow>
+            <DataRow name="Provider wallet">
+              <HexValue value={input.providerWallet} what="provider wallet" />
+            </DataRow>
+            <DataRow name="Metadata hash">
+              <HexValue value={metadataHash(input)} what="metadata hash" />
+            </DataRow>
+          </DataList>
+          {verified.data === undefined ? (
+            !verified.isError && <p>Checking the provider wallet…</p>
+          ) : (
+            <ul>
+              <Check ok={verified.data}>
+                {verified.data ? (
+                  "The provider wallet is KYC-verified"
+                ) : (
+                  <>
+                    The provider wallet is not KYC-verified. <a href="#approve">Approve it first</a>
+                    .
+                  </>
+                )}
+              </Check>
+            </ul>
+          )}
+        </>
       )}
       {verified.isError && <Problem>Could not read the identity registry.</Problem>}
-      <button type="button" disabled={!ready} onClick={() => input && onNext(input)}>
+      <Button kind="main" disabled={!ready} onClick={() => input && onNext(input)}>
         Next
-      </button>
+      </Button>
     </section>
   );
 }

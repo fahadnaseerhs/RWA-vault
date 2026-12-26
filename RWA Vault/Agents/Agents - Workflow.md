@@ -49,6 +49,6 @@ This is why every task on the board carries an agent-state marker (🧭 / ⌨️
 - It mirrors the repo rules in [[All Modules]]: interface-first, acceptance test as the bar, ADRs for non-obvious calls.
 
 ## Mapping to the team
-The roles rotate; suggested default for M3: **Fahad** carries the Researcher role on decisions (he owns [[Open Questions for Fahad]]), with Coder/Debugger shared across Hassan & Fawaz. Confirm per task on the board.
+The roles rotate; suggested default for M3: **Fahad** carries the Researcher role on decisions (he owns [[Open Questions for Fahad]]), with Coder and Debugger played by AI sessions in version 1 (Hassan and Fawaz rejoin in version 2). Confirm per task on the board.
 
 Up: [[Project Memory]] · Related: [[Researcher Agent]], [[Coder Agent]], [[Debugger Agent]], [[M3 Task Board and Todo]], [[Working Conventions]]

@@ -87,6 +87,36 @@ contract CustodianAttestationSourceTest is Test {
         vm.stopPrank();
     }
 
+    function test_SubmitRejectsFutureValuation() public {
+        IReserveAttestationSource.ReserveAttestation memory a = _att(1);
+        a.valuationTs = uint64(block.timestamp) + 1;
+        vm.prank(submitter);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                CustodianAttestationSource.ValuationInFuture.selector, a.valuationTs, uint64(block.timestamp)
+            )
+        );
+        src.submitAttestation(a, ENV);
+        assertFalse(src.hasAttestation(ID));
+    }
+
+    /// T0.7 §4.1: one envelope is accepted once, for any asset, even after a newer one.
+    function test_SubmitRejectsRepeatedEnvelope() public {
+        vm.startPrank(submitter);
+        src.submitAttestation(_att(1), ENV);
+        src.submitAttestation(_att(2), keccak256("second"));
+
+        vm.expectRevert(abi.encodeWithSelector(CustodianAttestationSource.EnvelopeAlreadySubmitted.selector, ENV));
+        src.submitAttestation(_att(3), ENV);
+
+        IReserveAttestationSource.ReserveAttestation memory other = _att(1);
+        other.assetId = keccak256("gold-lot-002");
+        vm.expectRevert(abi.encodeWithSelector(CustodianAttestationSource.EnvelopeAlreadySubmitted.selector, ENV));
+        src.submitAttestation(other, ENV);
+        vm.stopPrank();
+        assertEq(src.latest(ID).seq, 2);
+    }
+
     function test_SubmitterManagement() public {
         vm.startPrank(owner);
         vm.expectRevert(abi.encodeWithSelector(CustodianAttestationSource.InvalidSubmitter.selector, address(0)));

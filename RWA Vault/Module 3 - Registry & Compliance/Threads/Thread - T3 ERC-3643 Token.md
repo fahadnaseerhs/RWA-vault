@@ -4,7 +4,7 @@ task: T3
 module: M3
 status: active
 tags: [rwa-vault, thread, m3, t3]
-updated: 2026-10-28
+updated: 2026-12-25
 ---
 # 💬 Thread — T3 ERC-3643 Token
 
@@ -80,6 +80,33 @@ updated: 2026-10-28
 **Message:** The guard runs before any balance moves, as ruled. T3.3 ticked. T3 is done apart from T3.5, which stays deferred (Q8 = A).
 **Action Needed:** none
 **Unblocks:** nothing new
+
+---
+
+### 2026-12-23 16:45 PKT · 🧭 Researcher → 👤 Fahad · REPORT (T3.5)
+**Context:** T3.5 `TokenFactory`, deferred by Q8 = A.
+**On Disk Now:** `contracts/deployments/<chainid>.json` holds one `token` and one `assetRef`; `DeployM3` always deploys a complete new system.
+**Message:** Recommend keeping it deferred. What a second asset would need, contract sizes and acceptance criteria are in [[Specs/T3.5 - Second Asset and TokenFactory Note]].
+**Action Needed:** none
+**Unblocks:** nothing
+
+---
+
+### 2026-12-25 12:53 PKT · 🐞 Debugger → ⌨️ Coder, 🧭 Researcher · REPORT, ASK
+**Context:** Mutation check and recovery.
+**On Disk Now:** `contracts/src/tokens/Token.sol:329` → `_identityRegistry.deleteIdentity(lostWallet);`
+**Message:** **ASK-2:** recovering a wallet to itself keeps the tokens but deletes the holder's identity record. The spec does not name this case. Separately, all three compliance hook calls can be deleted with every test still green. See the [[Threads/Rounds/T7 - Debugger Report (M3 gate)|report]].
+**Action Needed:** 🧭 rules on ASK-2. ⌨️ Coder adds the hook and frozen-amount tests.
+**Unblocks:** nothing
+
+---
+
+### 2026-12-25 13:11 PKT · 🧭 Researcher → ⌨️ Coder · RULING (ASK-2 = yes)
+**Context:** ASK-2 of the [[Threads/Rounds/T7 - Debugger Report (M3 gate)|Debugger report]], answered by Fahad: yes, refuse it.
+**On Disk Now:** `contracts/src/tokens/Token.sol:289` → `function recoveryAddress(address lostWallet, address newWallet, address investorOnchainID)` (no check that the two wallets differ)
+**Message:** `recoveryAddress` reverts `RecoverySameWallet(address wallet)` when `newWallet == lostWallet`, as its first check after `onlyOwner`. Spec §2, §5 and §8 updated. Test: `recoveryAddress(alice, alice, id)` reverts with that error, and `ir.contains(alice)` and her balance are unchanged. The ABI changes, so run `pnpm abis:gen`.
+**Action Needed:** ⌨️ Coder builds it before any public deployment (ADR 0025: contracts cannot be edited afterwards).
+**Unblocks:** T5.3 public deployment
 
 ---
 

@@ -10,11 +10,14 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it } from "vitest";
+import type { EIP1193Provider } from "viem";
 import {
   BAD_ATTESTATION_SIG_SENTENCE,
   MS1_RESERVE_BANNER,
+  admittedValuationStaleCondition,
   assetIdOf,
   attestationMessage,
+  attestationMismatchSentence,
   metadataHash,
   reserveTooLowSentence,
   type FixtureAttestation,
@@ -24,7 +27,7 @@ import {
   GOLD_LOT_001,
   GOLD_LOT_001_METADATA_HASH,
 } from "../../../../packages/types/src/__tests__/fixtures.js";
-import { ChainRevert, signerProblem, type OnboardingChain } from "../onboarding/chain.js";
+import { ChainRevert, connect, signerProblem, type OnboardingChain } from "../onboarding/chain.js";
 import { checkClause1 } from "../onboarding/clause1.js";
 import type { Deployment } from "../onboarding/deployments.js";
 import {
@@ -38,6 +41,7 @@ import {
 import { AdmitStep } from "../ui/AdmitStep.js";
 import { AssetStep } from "../ui/AssetStep.js";
 import { AttestationStep } from "../ui/AttestationStep.js";
+import { MintStep } from "../ui/MintStep.js";
 
 afterEach(cleanup);
 
@@ -47,11 +51,13 @@ const DEPLOYMENT: Deployment = {
   chainId: 31337,
   owner: "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
   agent: "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+  submitter: "0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65",
   identityRegistry: "0x712516e61C8B383dF4A63CFe83d7701Bce54B03e",
   assetRegistry: "0xbCF26943C0197d2eE0E5D05c716Be60cc2761508",
   attestationSource: "0x59F2f1fCfE2474fD5F0b9BA1E73ca90b143Eb8d0",
   token: TOKEN,
   valuationWindow: 86400,
+  kycIssuer: "0x663F3ad617193148711d28f5334eE4Ed07016602",
 };
 const INPUT: OnboardingInput = { ...GOLD_LOT_001, assetId: "gold-lot-002", token: TOKEN };
 
@@ -66,6 +72,8 @@ function snapshot(over: Partial<AssetSnapshot> = {}): AssetSnapshot {
     valuationTs: 0n,
     window: 86400n,
     sourceSeq: 0n,
+    sourceReserve: 0n,
+    sourceValuationTs: 0n,
     sourceEnvelopeHash: ZERO_HASH,
     metadataHash: ZERO_HASH,
     now: NOW,
@@ -85,6 +93,7 @@ function fakeChain(over: Partial<OnboardingChain> = {}): OnboardingChain {
     submitAttestation: fail,
     admit: fail,
     mint: fail,
+    freeze: fail,
     ...over,
   };
 }
@@ -106,6 +115,14 @@ const att = (over: Partial<FixtureAttestation> = {}): FixtureAttestation => ({
   ...over,
 });
 
+const button = (name: string) => screen.getByRole("button", { name }) as HTMLButtonElement;
+
+/** Presses a sending button, then the confirm button of its preview (AC-T6.4-7). */
+const send = (name: string, confirm: string) => {
+  fireEvent.click(button(name));
+  fireEvent.click(button(confirm));
+};
+
 describe("AC-11: step 1 waits for isVerified", () => {
   it("keeps Next disabled while the provider wallet is not verified", async () => {
     let verified = false;
@@ -113,7 +130,7 @@ describe("AC-11: step 1 waits for isVerified", () => {
     fireEvent.change(screen.getByLabelText("Onboarding input"), {
       target: { value: JSON.stringify(INPUT) },
     });
-    await screen.findByText(/run VerifyWallet first/);
+    await screen.findByText(/not KYC-verified/);
     expect((screen.getByRole("button", { name: "Next" }) as HTMLButtonElement).disabled).toBe(true);
 
     verified = true;
@@ -162,7 +179,8 @@ describe("AC-13: a revert is shown as the sentence, never as hex", () => {
     const R = 999_900_000_000_000_000_000n;
     const S = 1_000_000_000_000_000_000_000n;
     const chain = fakeChain({
-      snapshot: async () => snapshot({ sourceSeq: 1n }),
+      snapshot: async () =>
+        snapshot({ sourceSeq: 1n, sourceReserve: S, sourceValuationTs: NOW - 600n }),
       admit: async () => {
         throw new ChainRevert({ errorName: "ReserveTooLow", args: [R, S] });
       },
@@ -172,7 +190,8 @@ describe("AC-13: a revert is shown as the sentence, never as hex", () => {
     const { container } = wrap(
       <AdmitStep chain={chain} input={INPUT} verified={v} onNext={() => {}} />,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Submit attestation and admit" }));
+    await screen.findByRole("button", { name: "Admit" });
+    send("Admit", "Admit now");
     await screen.findByText(reserveTooLowSentence(R, S));
     expect(container.innerHTML).not.toMatch(/0x[0-9a-fA-F]/);
   });
@@ -185,10 +204,8 @@ describe("AC-13: a revert is shown as the sentence, never as hex", () => {
         `Clause 3: ${reserveTooLowSentence(1n, BigInt(INPUT.intendedSupply)).replace(/[().]/g, "\\$&")}`,
       ),
     );
-    expect(
-      (screen.getByRole("button", { name: "Submit attestation and admit" }) as HTMLButtonElement)
-        .disabled,
-    ).toBe(true);
+    expect(button("Submit attestation").disabled).toBe(true);
+    expect(button("Admit").disabled).toBe(true);
   });
 
   it("shows the multisig calldata when the token is not bound yet", async () => {
@@ -199,6 +216,180 @@ describe("AC-13: a revert is shown as the sentence, never as hex", () => {
     wrap(<AdmitStep chain={chain} input={INPUT} verified={v} onNext={() => {}} />);
     await screen.findByText(/Waiting for the owner multisig/);
     expect(screen.getByRole("button", { name: "Re-check" })).toBeTruthy();
+  });
+});
+
+describe("AC-T5.2-9: two keys, two buttons", () => {
+  const v = { ok: true as const, att: att(), envelopeHash: ZERO_HASH };
+  const recorded = {
+    sourceSeq: 1n,
+    sourceReserve: BigInt(v.att.reserve),
+    sourceValuationTs: BigInt(v.att.valuationTs),
+  };
+  const admitStep = (signer: "agent" | "submitter", over: Partial<OnboardingChain>) =>
+    wrap(
+      <AdmitStep
+        chain={fakeChain({ signer: DEPLOYMENT[signer], ...over })}
+        input={INPUT}
+        verified={v}
+        onNext={() => {}}
+      />,
+    );
+
+  it("the submitter can submit and never admit", async () => {
+    const sent: unknown[][] = [];
+    admitStep("submitter", {
+      submitAttestation: async (...args) => {
+        sent.push(args);
+        return ZERO_HASH;
+      },
+    });
+    await screen.findByText(/connected as the submitter/);
+    expect(button("Admit").disabled).toBe(true);
+    send("Submit attestation", "Submit now");
+    await waitFor(() => expect(sent).toHaveLength(1));
+    cleanup();
+
+    admitStep("submitter", { snapshot: async () => snapshot(recorded) });
+    await screen.findByText(/matches the signed one/);
+    expect(button("Submit attestation").disabled).toBe(true); // once only
+    expect(button("Admit").disabled).toBe(true);
+  });
+
+  it("the agent can never submit, and admits only once it is recorded", async () => {
+    admitStep("agent", {});
+    await screen.findByText(/not recorded on chain yet/);
+    expect(button("Submit attestation").disabled).toBe(true);
+    expect(button("Admit").disabled).toBe(true);
+    cleanup();
+
+    const sent: unknown[][] = [];
+    admitStep("agent", {
+      snapshot: async () => snapshot(recorded),
+      admit: async (...args) => {
+        sent.push(args);
+        return ZERO_HASH;
+      },
+    });
+    await screen.findByText(/matches the signed one/);
+    expect(button("Submit attestation").disabled).toBe(true);
+    send("Admit", "Admit now");
+    await waitFor(() => expect(sent).toHaveLength(1));
+  });
+
+  it.each([
+    ["reserve", { sourceReserve: 9_999n * 10n ** 18n }],
+    ["valuationTs", { sourceValuationTs: NOW }],
+    ["envelopeHash", { sourceEnvelopeHash: `0x${"1".repeat(64)}` as const }],
+  ])("a different %s on chain disables Admit and says so", async (field, over) => {
+    admitStep("agent", { snapshot: async () => snapshot({ ...recorded, ...over }) });
+    await screen.findByText(attestationMismatchSentence(field));
+    expect(screen.queryByText(/not recorded on chain yet/)).toBeNull();
+    expect(button("Admit").disabled).toBe(true);
+  });
+
+  it("DBG-12: shows no 'not recorded on chain yet' sentence on a tampered record", async () => {
+    admitStep("agent", {
+      snapshot: async () => snapshot({ ...recorded, sourceSeq: 1n, sourceReserve: 1n }),
+    });
+    await screen.findByText(attestationMismatchSentence("reserve"));
+    expect(screen.queryByText(/not recorded on chain yet/)).toBeNull();
+  });
+
+  it("DBG-08: treats a reverted transaction receipt as ChainRevert", async () => {
+    const txHash = `0x${"ab".repeat(32)}`;
+    const provider = {
+      async request({ method }) {
+        if (method === "eth_requestAccounts") return [DEPLOYMENT.agent];
+        if (method === "eth_chainId") return "0x7a69";
+        if (method === "eth_blockNumber") return "0x1";
+        if (method === "eth_call") return "0x";
+        if (method === "eth_estimateGas") return "0x30000";
+        if (method === "eth_gasPrice" || method === "eth_maxPriorityFeePerGas") return "0x1";
+        if (method === "eth_getTransactionCount") return "0x0";
+        if (method === "eth_sendTransaction") return txHash;
+        if (method === "eth_getBlockByNumber") {
+          return {
+            number: "0x1",
+            hash: `0x${"11".repeat(32)}`,
+            parentHash: ZERO_HASH,
+            timestamp: `0x${NOW.toString(16)}`,
+            gasLimit: "0x1c9c380",
+            gasUsed: "0x10000",
+            baseFeePerGas: "0x0",
+          };
+        }
+        if (method === "eth_getTransactionByHash") {
+          return {
+            hash: txHash,
+            blockHash: `0x${"11".repeat(32)}`,
+            blockNumber: "0x1",
+            from: DEPLOYMENT.agent,
+            to: DEPLOYMENT.assetRegistry,
+            gas: "0x30000",
+            gasPrice: "0x1",
+            input: "0x",
+            nonce: "0x0",
+            transactionIndex: "0x0",
+            value: "0x0",
+            type: "0x2",
+            r: `0x${"11".repeat(32)}`,
+            s: `0x${"22".repeat(32)}`,
+            v: "0x0",
+          };
+        }
+        if (method === "eth_getTransactionReceipt") {
+          return {
+            transactionHash: txHash,
+            transactionIndex: "0x0",
+            blockHash: `0x${"11".repeat(32)}`,
+            blockNumber: "0x1",
+            from: DEPLOYMENT.agent,
+            to: DEPLOYMENT.assetRegistry,
+            cumulativeGasUsed: "0x10000",
+            gasUsed: "0x10000",
+            logs: [],
+            logsBloom: `0x${"00".repeat(256)}`,
+            status: "0x0",
+            type: "0x2",
+          };
+        }
+        return null;
+      },
+    } as EIP1193Provider;
+    const chain = await connect({ kind: "injected", provider }, () => DEPLOYMENT);
+    await expect(chain.admit(assetIdOf("gold-lot-002"), 0n)).rejects.toThrow(ChainRevert);
+  });
+
+  it("mints only as the agent and only on the signed reserve", async () => {
+    const live = {
+      state: AssetState.LIVE,
+      lastSeq: 1n,
+      reserve: BigInt(v.att.reserve),
+      valuationTs: BigInt(v.att.valuationTs),
+    };
+    const mintStep = (signer: "agent" | "submitter", over = {}) =>
+      wrap(
+        <MintStep
+          chain={fakeChain({
+            signer: DEPLOYMENT[signer],
+            snapshot: async () => snapshot({ ...live, ...over }),
+          })}
+          input={INPUT}
+          verified={v}
+        />,
+      );
+    const mint = async () =>
+      ((await screen.findByRole("button", { name: /^Mint/ })) as HTMLButtonElement).disabled;
+    mintStep("agent");
+    expect(await mint()).toBe(false);
+    cleanup();
+    mintStep("submitter");
+    expect(await mint()).toBe(true);
+    cleanup();
+    mintStep("agent", { reserve: live.reserve * 10n });
+    expect(await mint()).toBe(true);
+    expect(screen.getByText(attestationMismatchSentence("admitted reserve"))).toBeTruthy();
   });
 });
 
@@ -271,7 +462,10 @@ describe("point 5: the T6.1a state-branch table", () => {
   it("the mint pre-flight names the failing condition", () => {
     const live = snapshot({ state: AssetState.LIVE, reserve: I, valuationTs: NOW - 60n });
     expect(mintPreflight(live, I)).toBeUndefined();
-    expect(mintPreflight({ ...live, valuationTs: NOW - 90000n }, I)).toMatch(/not fresh/);
+    // The same sentence as the command (T6.1a ruling of 2026-12-25), naming the route.
+    expect(mintPreflight({ ...live, valuationTs: NOW - 90000n }, I)).toBe(
+      admittedValuationStaleCondition(NOW - 90000n, live.window),
+    );
     expect(mintPreflight(live, I + 1n)).toMatch(/exceeds the reserve/);
   });
 });
@@ -279,6 +473,8 @@ describe("point 5: the T6.1a state-branch table", () => {
 describe("point 4: signer rules", () => {
   it("refuses the owner key, and the dev key off anvil", () => {
     expect(signerProblem("anvil-dev-key", 31337, DEPLOYMENT.agent, DEPLOYMENT)).toBeUndefined();
+    expect(signerProblem("injected", 31337, DEPLOYMENT.submitter, DEPLOYMENT)).toBeUndefined();
+    expect(signerProblem("injected", 31337, TOKEN, DEPLOYMENT)).toMatch(/neither the agent nor/);
     expect(signerProblem("anvil-dev-key", 31337, DEPLOYMENT.owner, DEPLOYMENT)).toMatch(
       /owner key/,
     );

@@ -1,34 +1,44 @@
 import { MS1_RESERVE_BANNER } from "@rwa-vault/types";
+import { DataList, DataRow, HexValue, Notice, explorerUrl } from "@rwa-vault/ui";
 import type { ReactNode } from "react";
+import type { Hex } from "viem";
+import { ANVIL_CHAIN_ID } from "../onboarding/custodian.js";
 
 /** The ADR 0017 banner. It has no close control: it cannot be dismissed (AC-12). */
 export function ReserveBanner() {
   return (
-    <div role="alert" className="banner" data-testid="ms1-banner">
-      {MS1_RESERVE_BANNER}
-    </div>
+    <Notice kind="warning" role="alert">
+      <span data-testid="ms1-banner">{MS1_RESERVE_BANNER}</span>
+    </Notice>
   );
 }
 
 export function Problem({ children }: { children: ReactNode }) {
   return (
-    <p role="status" className="problem">
+    <Notice kind="error" role="status">
       {children}
-    </p>
+    </Notice>
   );
 }
 
-export function Check({ ok, children }: { ok: boolean; children: ReactNode }) {
+/** In a preview: on anything but the practice chain, sending is a real, public change (rule 8). */
+export function PublicNote({ chainId }: { chainId: number }) {
+  if (chainId === ANVIL_CHAIN_ID) return null;
   return (
-    <li className={ok ? "ok" : "fail"}>
-      <span aria-hidden="true">{ok ? "✅" : "❌"}</span> {children}
-    </li>
+    <Notice kind="warning">
+      This is a public network. Everyone can see what you send, and it cannot be taken back.
+    </Notice>
   );
 }
 
-/** Formats an 18-decimal fine-gram amount for people; the exact integer is shown beside it. */
-export function grams(wei: bigint): string {
-  const whole = wei / 10n ** 18n;
-  const frac = (wei % 10n ** 18n).toString().padStart(18, "0").slice(0, 4).replace(/0+$/, "");
-  return `${whole}${frac ? `.${frac}` : ""} g`;
+/** The transaction just sent, with its explorer page where the network has one. */
+export function Sent({ chainId, hash }: { chainId: number; hash: Hex | undefined }) {
+  if (!hash) return null;
+  return (
+    <DataList label="Sent">
+      <DataRow name="Sent">
+        <HexValue value={hash} what="transaction" href={explorerUrl(chainId, "tx", hash)} />
+      </DataRow>
+    </DataList>
+  );
 }

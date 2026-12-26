@@ -2,6 +2,7 @@
 pragma solidity ^0.8.26;
 
 import {Script, console2} from "forge-std/Script.sol";
+import {VmSafe} from "forge-std/Vm.sol";
 import {IdentityRegistry} from "../src/registry/IdentityRegistry.sol";
 import {AssetRegistry} from "../src/registry/AssetRegistry.sol";
 import {CustodianAttestationSource} from "../src/registry/CustodianAttestationSource.sol";
@@ -18,9 +19,15 @@ import {Token} from "../src/tokens/Token.sol";
  *      so a re-run continues where an earlier one stopped (AC-6). Pre-flight failures revert
  *      before any transaction (AC-7). It never deploys, transfers, freezes or pauses.
  *
- *      Inputs: `ONBOARD_INPUT` and `ONBOARD_VERIFIED` (paths), `M3_AGENT_PK`, and
- *      `M3_OWNER_PK` (used on anvil only, for `setTokenFor`). Addresses come from
- *      `deployments/<chainid>.json` and nowhere else.
+ *      The attestation is recorded by the submitter and admitted by the agent, two different
+ *      keys (D3, T5.2 spec). {submit} is the submitter's half. {run} is the agent's: it never
+ *      trusts the record, and compares every field on chain with the file whose signature was
+ *      verified, before admitting and again before minting.
+ *
+ *      Inputs: `ONBOARD_INPUT` and `ONBOARD_VERIFIED` (paths); {run} needs `M3_AGENT_PK`,
+ *      {submit} needs `M3_SUBMITTER_PK`. {run} also accepts `M3_SUBMITTER_PK` (one person
+ *      rehearsing both roles) and, on anvil only, `M3_OWNER_PK` for `setTokenFor`. Addresses
+ *      come from `deployments/<chainid>.json` and nowhere else.
  */
 contract OnboardAsset is Script {
     uint256 internal constant ANVIL_CHAIN_ID = 31337;
@@ -37,6 +44,7 @@ contract OnboardAsset is Script {
     struct Keys {
         uint256 agentPk;
         uint256 ownerPk; // 0 = the owner is a multisig; only used on anvil
+        uint256 submitterPk; // 0 = someone else submits, with {submit}
     }
 
     struct Input {
@@ -68,13 +76,17 @@ contract OnboardAsset is Script {
     enum Outcome {
         Minted,
         AlreadyLive,
-        WaitingForOwner
+        WaitingForOwner,
+        WaitingForSubmitter,
+        Submitted,
+        AlreadySubmitted
     }
 
     // Pre-flight (spec §3 P), all before any transaction.
     error TooManyAttestationsForMs1(uint256 count);
     error BadChecksumAddress(string field, string given);
     error FixtureSourceOutsideTest(string source);
+    error SourceNotMarkedSimulated(string source);
     error SupplyWeightMismatch(uint256 intended, uint256 derived);
     error TokenMismatch(address input, address deployed);
     error ProviderNotVerified(address wallet);
@@ -86,6 +98,8 @@ contract OnboardAsset is Script {
     error TokenAlreadyBoundElsewhere(bytes32 assetId, address bound);
     error TokenBoundToOtherAsset(address token, bytes32 otherAssetId);
     // Admission and mint, carrying the operator sentence (T6 spec §3.4).
+    /// @dev The record on chain is not what the custodian signed; `field` says where.
+    error AttestationMismatch(string field);
     error AdmitRejected(bytes reason, string sentence);
     error MintPreflightFailed(string condition);
     error MintRefused(string sentence);
@@ -95,20 +109,60 @@ contract OnboardAsset is Script {
     // ------------------------------------------------------------------
 
     function run() external returns (Outcome outcome) {
-        string memory dep =
-            vm.readFile(string.concat(vm.projectRoot(), "/deployments/", vm.toString(block.chainid), ".json"));
-        Deployed memory d = Deployed({
-            identityRegistry: IdentityRegistry(vm.parseJsonAddress(dep, ".identityRegistry")),
-            assetRegistry: AssetRegistry(vm.parseJsonAddress(dep, ".assetRegistry")),
-            attestationSource: CustodianAttestationSource(vm.parseJsonAddress(dep, ".attestationSource")),
-            token: Token(vm.parseJsonAddress(dep, ".token"))
+        Keys memory k = Keys({
+            agentPk: vm.envUint("M3_AGENT_PK"),
+            ownerPk: vm.envOr("M3_OWNER_PK", uint256(0)),
+            submitterPk: vm.envOr("M3_SUBMITTER_PK", uint256(0))
         });
-        Keys memory k = Keys({agentPk: vm.envUint("M3_AGENT_PK"), ownerPk: vm.envOr("M3_OWNER_PK", uint256(0))});
+        Deployed memory d = _deployed();
         outcome =
             onboard(vm.readFile(vm.envString("ONBOARD_INPUT")), vm.readFile(vm.envString("ONBOARD_VERIFIED")), d, k);
-        if (outcome == Outcome.WaitingForOwner) console2.log("ONBOARD_STATUS=WAITING_FOR_OWNER");
-        else if (outcome == Outcome.AlreadyLive) console2.log("ONBOARD_STATUS=ALREADY_LIVE");
-        else console2.log("ONBOARD_STATUS=MINTED");
+        if (outcome == Outcome.WaitingForOwner) {
+            if (_isDryRun()) {
+                console2.log(
+                    "DRY RUN: owner-calls.json was not written; broadcast registration first before signing setTokenFor."
+                );
+            } else {
+                _writeOwnerCall(d, vm.readFile(vm.envString("ONBOARD_INPUT")));
+            }
+            console2.log("ONBOARD_STATUS=WAITING_FOR_OWNER");
+        } else if (outcome == Outcome.WaitingForSubmitter) {
+            console2.log("ONBOARD_STATUS=WAITING_FOR_SUBMITTER");
+        } else if (outcome == Outcome.AlreadyLive) {
+            console2.log("ONBOARD_STATUS=ALREADY_LIVE");
+        } else {
+            console2.log("ONBOARD_STATUS=MINTED");
+        }
+    }
+
+    /// @notice The submitter's half: records the verified attestation at the source, nothing else.
+    function submit() external returns (Outcome outcome) {
+        outcome = submitVerified(
+            vm.readFile(vm.envString("ONBOARD_INPUT")),
+            vm.readFile(vm.envString("ONBOARD_VERIFIED")),
+            _deployed(),
+            vm.envUint("M3_SUBMITTER_PK")
+        );
+        if (outcome == Outcome.Submitted) console2.log("ONBOARD_STATUS=SUBMITTED");
+        else console2.log("ONBOARD_STATUS=ALREADY_SUBMITTED");
+    }
+
+    /// @notice {submit} for given files, addresses and key.
+    function submitVerified(string memory inputJson, string memory verifiedJson, Deployed memory d, uint256 submitterPk)
+        public
+        returns (Outcome)
+    {
+        Input memory input = parseInput(inputJson);
+        Verified memory v = parseVerified(verifiedJson);
+        _checkVerifiedFile(input, v);
+        if (_sourceHolds(input, v, d)) {
+            console2.log("The source already holds this attestation; nothing to do.");
+            return Outcome.AlreadySubmitted;
+        }
+        _precheckOrReject(input, v, d);
+        _submit(input, v, d, submitterPk);
+        console2.log("Attestation recorded. The agent can now run the onboarding command.");
+        return Outcome.Submitted;
     }
 
     /// @notice The whole of spec §3 (P, S, B, A, M, R) for one input.
@@ -146,12 +200,50 @@ contract OnboardAsset is Script {
         if (!_bind(input, d, k)) return Outcome.WaitingForOwner;
 
         // A — attest and admit (PENDING only).
-        if (s == IAssetRegistry.AssetState.PENDING) _attestAndAdmit(input, v, d, k);
+        if (s == IAssetRegistry.AssetState.PENDING && !_attestAndAdmit(input, v, d, k)) {
+            return Outcome.WaitingForSubmitter;
+        }
 
-        // M — mint.
+        // M — mint, only against the reserve the custodian signed for.
+        _matchRegistry(input, v, d);
         _mint(input, d, k);
         _receipt(input, d);
         return Outcome.Minted;
+    }
+
+    function _deployed() internal view returns (Deployed memory) {
+        string memory dep = vm.readFile(_deploymentPath(".json"));
+        return Deployed({
+            identityRegistry: IdentityRegistry(vm.parseJsonAddress(dep, ".identityRegistry")),
+            assetRegistry: AssetRegistry(vm.parseJsonAddress(dep, ".assetRegistry")),
+            attestationSource: CustodianAttestationSource(vm.parseJsonAddress(dep, ".attestationSource")),
+            token: Token(vm.parseJsonAddress(dep, ".token"))
+        });
+    }
+
+    /// @dev The same file `DeployM3` writes, so `OwnerBatch.s.sol` signs both kinds of call.
+    function _writeOwnerCall(Deployed memory d, string memory inputJson) internal {
+        bytes32 assetId = keccak256(bytes(vm.parseJsonString(inputJson, ".assetId")));
+        vm.writeFile(
+            _deploymentPath(".owner-calls.json"),
+            string.concat(
+                '[{"to":"',
+                vm.toString(address(d.assetRegistry)),
+                '","value":"0","data":"',
+                vm.toString(abi.encodeCall(AssetRegistry.setTokenFor, (assetId, address(d.token)))),
+                '"}]'
+            )
+        );
+    }
+
+    /// @dev True under `forge script` without `--broadcast`: the files of the real deployment must
+    ///      then stay as they are. Virtual, like {_deploymentPath}, so a test can stand in for it.
+    function _isDryRun() internal view virtual returns (bool) {
+        return vm.isContext(VmSafe.ForgeContext.ScriptDryRun);
+    }
+
+    function _deploymentPath(string memory suffix) internal view virtual returns (string memory) {
+        return string.concat(vm.projectRoot(), "/deployments/", vm.toString(block.chainid), suffix);
     }
 
     // ------------------------------------------------------------------
@@ -213,13 +305,17 @@ contract OnboardAsset is Script {
         if (_startsWith(i.valuationSource, "FIXTURE") && block.chainid != ANVIL_CHAIN_ID) {
             revert FixtureSourceOutsideTest(i.valuationSource);
         }
+        // T5.3a §2: the MS1 custodian is simulated, and on a public network the lot must say so.
+        bool simulated = vm.indexOf(vm.toLowercase(i.valuationSource), "simulated custodian") != type(uint256).max;
+        if (block.chainid != ANVIL_CHAIN_ID && !simulated) {
+            revert SourceNotMarkedSimulated(i.valuationSource);
+        }
         uint256 derived = i.grossWeight * i.fineness / FINENESS_SCALE;
         if (i.grossWeight * i.fineness != i.intendedSupply * FINENESS_SCALE) {
             revert SupplyWeightMismatch(i.intendedSupply, derived);
         }
         if (i.token != address(d.token)) revert TokenMismatch(i.token, address(d.token));
-        if (v.chainId != block.chainid) revert AttestationForOtherChain(block.chainid, v.chainId);
-        if (v.assetId != i.assetId) revert VerifiedFileForOtherAsset(i.assetId, v.assetId);
+        _checkVerifiedFile(i, v);
         if (!d.identityRegistry.isVerified(i.providerWallet)) {
             console2.log(
                 string.concat(
@@ -238,6 +334,11 @@ contract OnboardAsset is Script {
                 "WARNING: they differ by more than 1 hour. The chain checks the envelope's timestamp, not the input's."
             );
         }
+    }
+
+    function _checkVerifiedFile(Input memory i, Verified memory v) internal view {
+        if (v.chainId != block.chainid) revert AttestationForOtherChain(block.chainid, v.chainId);
+        if (v.assetId != i.assetId) revert VerifiedFileForOtherAsset(i.assetId, v.assetId);
     }
 
     /// @return bound false when the owner multisig still has to call `setTokenFor`.
@@ -260,37 +361,91 @@ contract OnboardAsset is Script {
         return false;
     }
 
-    function _attestAndAdmit(Input memory i, Verified memory v, Deployed memory d, Keys memory k) internal {
-        CustodianAttestationSource src = d.attestationSource;
-        uint64 onSeq = src.hasAttestation(i.assetId) ? src.latest(i.assetId).seq : 0;
-        if (onSeq < v.seq) {
-            vm.broadcast(k.agentPk);
-            src.submitAttestation(
-                IReserveAttestationSource.ReserveAttestation(i.assetId, v.reserve, v.seq, v.valuationTs), v.envelopeHash
-            );
-        } else if (onSeq != v.seq || src.envelopeHashOf(i.assetId) != v.envelopeHash) {
-            // The source already holds this sequence or a newer one, from another envelope.
-            bytes memory reason = abi.encodeWithSelector(IAssetRegistry.StaleSequence.selector, v.seq, onSeq);
-            _rejectAdmit(
-                reason,
-                string.concat(
-                    describeAdmitError(reason),
-                    " The source already holds a newer attestation (seq ",
-                    vm.toString(onSeq),
-                    ")."
-                )
-            );
-        }
-
+    /// @return admitted false when the submitter still has to record the attestation.
+    function _attestAndAdmit(Input memory i, Verified memory v, Deployed memory d, Keys memory k)
+        internal
+        returns (bool admitted)
+    {
+        bool held = _sourceHolds(i, v, d);
         // Clauses 2-4 checked here first, so the failing one is named before anything is sent.
-        bytes memory pre = _admitPrecheck(i, v, d);
-        if (pre.length != 0) _rejectAdmit(pre, describeAdmitError(pre));
+        _precheckOrReject(i, v, d);
+        if (!held) {
+            if (k.submitterPk == 0) {
+                console2.log(
+                    "Waiting for the submitter to record this attestation (--submit). Then re-run this command."
+                );
+                return false;
+            }
+            _submit(i, v, d, k.submitterPk);
+        }
 
         vm.broadcast(k.agentPk);
         try d.assetRegistry.admit(i.assetId, i.intendedSupply) {}
         catch (bytes memory err) {
             _rejectAdmit(err, describeAdmitError(err));
         }
+        return true;
+    }
+
+    /**
+     * @dev True when the source's latest record is exactly the verified attestation, false when
+     *      the source is still behind it. Reverts when it holds a newer sequence, or the same
+     *      sequence with any other content: whoever submitted it did not submit what was signed.
+     */
+    function _sourceHolds(Input memory i, Verified memory v, Deployed memory d) internal view returns (bool) {
+        CustodianAttestationSource src = d.attestationSource;
+        IReserveAttestationSource.ReserveAttestation memory a = src.latest(i.assetId);
+        if (a.seq < v.seq) return false;
+        if (a.seq > v.seq) {
+            bytes memory reason = abi.encodeWithSelector(IAssetRegistry.StaleSequence.selector, v.seq, a.seq);
+            _rejectAdmit(
+                reason,
+                string.concat(
+                    describeAdmitError(reason),
+                    " The source already holds a newer attestation (seq ",
+                    vm.toString(a.seq),
+                    ")."
+                )
+            );
+        }
+        if (a.assetId != v.assetId) _mismatch("assetId");
+        if (a.reserve != v.reserve) _mismatch("reserve");
+        if (a.valuationTs != v.valuationTs) _mismatch("valuationTs");
+        if (src.envelopeHashOf(i.assetId) != v.envelopeHash) _mismatch("envelopeHash");
+        return true;
+    }
+
+    /// @dev The registry's admitted record must be the verified attestation. Only the agent can
+    ///      change that record, so after this check the mint cannot be tricked by a submitter.
+    function _matchRegistry(Input memory i, Verified memory v, Deployed memory d) internal view {
+        AssetRegistry r = d.assetRegistry;
+        if (r.lastSequenceOf(i.assetId) != v.seq) _mismatch("admitted seq");
+        if (r.reserveOf(i.assetId) != v.reserve) _mismatch("admitted reserve");
+        if (r.valuationTsOf(i.assetId) != v.valuationTs) _mismatch("admitted valuationTs");
+    }
+
+    function _mismatch(string memory field) internal pure {
+        console2.log(
+            string.concat(
+                "The attestation on chain is not the one the custodian signed: ",
+                field,
+                " differs. Do not continue; the submitter must record the signed attestation under a higher seq."
+            )
+        );
+        revert AttestationMismatch(field);
+    }
+
+    function _submit(Input memory i, Verified memory v, Deployed memory d, uint256 submitterPk) internal {
+        vm.broadcast(submitterPk);
+        d.attestationSource
+            .submitAttestation(
+                IReserveAttestationSource.ReserveAttestation(i.assetId, v.reserve, v.seq, v.valuationTs), v.envelopeHash
+            );
+    }
+
+    function _precheckOrReject(Input memory i, Verified memory v, Deployed memory d) internal view {
+        bytes memory pre = _admitPrecheck(i, v, d);
+        if (pre.length != 0) _rejectAdmit(pre, describeAdmitError(pre));
     }
 
     /// @dev Mirrors `AssetRegistry.admit` clauses 2-4 for a PENDING asset; empty when they pass.
@@ -316,13 +471,7 @@ contract OnboardAsset is Script {
         uint64 ts = r.valuationTsOf(i.assetId);
         uint64 window = r.valuationWindowOf(i.assetId);
         if (window == 0 || ts > block.timestamp || block.timestamp - ts > window) {
-            revert MintPreflightFailed(string.concat(
-                    "the admitted valuation is not fresh (valuationTs ",
-                    vm.toString(ts),
-                    ", window ",
-                    _duration(window),
-                    "); submit a fresh attestation"
-                ));
+            revert MintPreflightFailed(describeStaleAdmission(ts, window));
         }
         uint256 supply = d.token.totalSupply();
         uint256 reserve = r.reserveOf(i.assetId);
@@ -428,6 +577,20 @@ contract OnboardAsset is Script {
             );
         }
         return string.concat("Admission reverted with ", vm.toString(err), "; unexpected; report it.");
+    }
+
+    /// @notice Why a LIVE asset cannot be minted on a stale admission, and how to refresh it. This
+    ///         command never re-admits (ruling of 2026-12-25). Held to the console's text by
+    ///         `packages/types/fixtures/onboarding-sentences.json`.
+    function describeStaleAdmission(uint64 valuationTs, uint64 window) public pure returns (string memory) {
+        return string.concat(
+            "the admitted valuation is not fresh (valuationTs ",
+            vm.toString(valuationTs),
+            ", window ",
+            _duration(window),
+            "). To refresh it: the custodian signs the next slip, then `m3:attest submit`, then",
+            " `m3:attest admit`, then `m3:onboard` with the new slip (each with --broadcast)"
+        );
     }
 
     function _rejectAdmit(bytes memory reason, string memory sentence) internal pure {

@@ -36,6 +36,10 @@ A running record of decisions actually made for M3. Each entry: date, the decisi
 | 2026-10-28 | Q21 | **Accept ADRs 0002–0027; licence GPL-3.0** — 0014 marked partly superseded by 0019 §6; CI runners pinned per 0008; `LICENSE` added, README badge fixed | Fahad | `0001` (process) |
 | 2026-10-28 | Q22 | **T6.2 tester (Option A):** Hassan or Fawaz (non-author of T6), on devnet after T6.1a is green; an outside tester repeats it for the final MS1 dry run if time allows | Fahad | none |
 | 2026-11-22 | M3-merge | **Merge PR #2 and PR #5 into `feat/finance-modules`; the feature branch wins conflicts.** The merge is local, not yet pushed. Build repaired: 285 of 285 contract tests pass. Q29 decided: PR #5 agent model and PR #5 storage and issuer registries. | Fahad | [[Questions/Q29 - Which IdentityRegistry agent model after the PR 5 merge\|Q29]] |
+| 2026-12-25 | Q22, Q31 | **No dependency on Hassan or Fawaz in version 1.** Fahad holds all three owner keys (disclosed) and does a self-run of the onboarding docs. Separate key holders and the unaided rehearsal move to version 2. | Fahad | none |
+| 2026-12-26 | Q32 | **Screens, not a command line.** Replaces the 2026-12-25 decision. Each person has their own screen; each module builds its own. [[Specs/T6.4 - Screens Plan\|Screens plan]] | — | — |
+| 2026-12-27 | Q39, Q40 | **Deploy through a screen, and put an early test copy on public Arbitrum Sepolia.** Rehearsal, test copy and real deployment all use the Deploy screen. | — | — |
+| 2026-12-25 | Project | **The whole project, not only M3, has no dependency on Hassan or Fawaz in version 1.** Fahad owns every task; M1 Stages 4 and 5 are reassigned to him. | Fahad | none |
 | 2026-10-28 | Q23 | **onchain-id compiler (Option A):** vendor 2.2.1 unmodified; compile `lib/onchain-id` with its own 0.8.17, our code stays 0.8.26; no upstream patch, so ADR 0012 stands | Fahad | none |
 
 ## Still open

@@ -123,15 +123,15 @@ The first build of the addon produces `packages/pq-core/pq-core.node`. Without i
 
 ### 4.3 Where Code Goes
 
-| Item | Location |
-|---|---|
-| Contract test (S3-10) | `packages/pq-core/src/__tests__/contract.test.ts` |
-| Vector manifest and fetch script (S4-01) | `packages/pq-core/vectors/` |
-| ACVP parsers (S4-02 to S4-04) | `packages/pq-core/native/tests/` |
-| Falcon KAT parser and adapter (S4-06, S4-07) | `packages/pq-core/native/tests/` |
-| Golden-vector generator (S4-10) | `packages/pq-core/scripts/`, to be confirmed with the Researcher |
-| Golden vectors (committed) | `packages/pq-core/vectors/project/v1/` |
-| Reports | `packages/pq-core/reports/conformance/` |
+| Item                                         | Location                                                         |
+| -------------------------------------------- | ---------------------------------------------------------------- |
+| Contract test (S3-10)                        | `packages/pq-core/src/__tests__/contract.test.ts`                |
+| Vector manifest and fetch script (S4-01)     | `packages/pq-core/vectors/`                                      |
+| ACVP parsers (S4-02 to S4-04)                | `packages/pq-core/native/tests/`                                 |
+| Falcon KAT parser and adapter (S4-06, S4-07) | `packages/pq-core/native/tests/`                                 |
+| Golden-vector generator (S4-10)              | `packages/pq-core/scripts/`, to be confirmed with the Researcher |
+| Golden vectors (committed)                   | `packages/pq-core/vectors/project/v1/`                           |
+| Reports                                      | `packages/pq-core/reports/conformance/`                          |
 
 Shared fixtures are read by both the Rust and the TypeScript tests. Do not copy a fixture into a second place. The shared error-code fixture is `packages/pq-core/native/tests/vectors/error-codes.json` (AC-03).
 
@@ -182,7 +182,7 @@ git add packages/pq-core/src/__tests__/contract.test.ts
 git commit -m "test(m1): S3-10 contract-equivalence suite for both adapters"
 ```
 
-Write commit messages in the imperative mood. Do not commit `target/`, `node_modules/`, `dist/`, `pkg/` or any raw log that contains secrets. 
+Write commit messages in the imperative mood. Do not commit `target/`, `node_modules/`, `dist/`, `pkg/` or any raw log that contains secrets.
 
 4. Push the branch:
 

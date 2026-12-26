@@ -1,12 +1,13 @@
 ---
 tags: [rwa-vault, adr, index]
-updated: 2026-10-27
+updated: 2026-12-25
 ---
 # 🏛️ Architecture Decision Records (ADR Index)
 
 > **Source of Truth:** `docs/adr/`. ADRs are immutable once accepted.  
-> **Claim-By-File Rule:** Numbers are reserved only by **committing** `docs/adr/00XX-<slug>.md`. The next available number is **0031**.
-> `0028`–`0030` were claimed 2026-11-11 for Q23–Q25 and are `Reserved`; their full records are owed.
+> **Claim-By-File Rule:** Numbers are reserved only by **committing** `docs/adr/00XX-<slug>.md`. The next available number is **0033**.
+> `0028`–`0031` were claimed 2026-11-11 and 2026-11-12 for Q23–Q26 and are `Reserved`; their full records are owed.
+> `0032` was written 2026-12-25 for M1-Q06 and M1-Q07; the claim holds only once the file is committed.
 > Read `docs/adr/` immediately before claiming — never trust this line alone.
 
 | # | Title | Status | Module | Answers / Scope |
@@ -41,5 +42,7 @@ updated: 2026-10-27
 | `0028` | Our registries use upstream `onchain-id`'s `IIdentity`; ours is deleted | Reserved | M3 | Q23 |
 | `0029` | The KYC claim topic is `1`, permanently | Reserved | M3 | Q24 |
 | `0030` | The MS1 KYC issuer is a project-operated simulated issuer | Reserved | M3 | Q25 |
+| `0031` | `onchain-id` is vendored by copy with a provenance script, not as a submodule | Reserved | M3 | Q26 (Q23a) |
+| `0032` | Conformance Sources C and D: hash comparison and repeatable results only | Reserved | M1 | M1-Q06, M1-Q07 |
 
 Up: [[Project Memory]] · Related: [[Module 1 - PQ Core]], [[Module 3 - Registry & Compliance]]

@@ -140,6 +140,11 @@ export const trustedIssuersRegistryAbi = [
   },
   {
     type: "error",
+    name: "InvalidOwner",
+    inputs: [{ name: "owner_", type: "address", internalType: "address" }],
+  },
+  {
+    type: "error",
     name: "IssuerAlreadyTrusted",
     inputs: [{ name: "issuer", type: "address", internalType: "address" }],
   },

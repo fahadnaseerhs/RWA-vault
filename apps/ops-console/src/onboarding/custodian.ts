@@ -4,12 +4,14 @@
  * the devnet fixture key in `contracts/.onboard/` when it exists. Its keccak256 must equal
  * `custodianKeyHash`. The key is never taken from the envelope.
  */
+import { custodianKeyProblem } from "@rwa-vault/types";
 import { keccak256, toHex } from "viem";
 
 export const ANVIL_CHAIN_ID = 31337;
 
 interface CustodianConfig {
   readonly custodianKeyHash: string;
+  readonly note?: string;
 }
 
 const committedCfg = import.meta.glob<CustodianConfig>(
@@ -45,11 +47,18 @@ export async function loadCustodianKey(chainId: number): Promise<Uint8Array> {
   if (!cfg || !url)
     throw new CustodianKeyError("No registered custodian key is bundled with this console.");
   const pub = new Uint8Array(await (await fetch(url)).arrayBuffer());
-  return checkCustodianKey(pub, cfg.custodianKeyHash);
+  return checkCustodianKey(pub, cfg, chainId);
 }
 
-export function checkCustodianKey(pub: Uint8Array, custodianKeyHash: string): Uint8Array {
-  if (keccak256(toHex(pub)).toLowerCase() !== custodianKeyHash.toLowerCase()) {
+/** The key must be the registered one, and not the practice key on a public network (AC-T5.3a-4). */
+export function checkCustodianKey(
+  pub: Uint8Array,
+  cfg: CustodianConfig,
+  chainId: number,
+): Uint8Array {
+  const problem = custodianKeyProblem(cfg.note, chainId);
+  if (problem) throw new CustodianKeyError(problem);
+  if (keccak256(toHex(pub)).toLowerCase() !== cfg.custodianKeyHash.toLowerCase()) {
     throw new CustodianKeyError(
       "The custodian key does not match custodianKeyHash in custodian.json.",
     );

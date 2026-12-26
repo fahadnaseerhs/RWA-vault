@@ -1,0 +1,62 @@
+/* Places things only. Colours and fonts come from @rwa-vault/ui (AC-UI-1). */
+.console h1 {
+  margin: var(--q-4) 0;
+  font-size: clamp(2.75rem, 1.8rem + 3.6vw, 5rem);
+}
+
+.pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--q-1) var(--q-3);
+  margin-bottom: var(--q-4);
+}
+
+.pages a {
+  padding: var(--q-1) 0;
+  color: var(--q-text-second);
+}
+
+.pages a[aria-current] {
+  color: var(--q-text);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.console-body {
+  display: grid;
+  grid-template-columns: minmax(0, 15rem) minmax(0, 46rem);
+  gap: var(--q-4) var(--q-6);
+  align-items: start;
+}
+
+.step,
+.step-part {
+  display: grid;
+  gap: var(--q-3);
+  justify-items: start;
+}
+
+.connect {
+  max-width: 46rem;
+}
+
+.step > *,
+.step-part > * {
+  max-width: 100%;
+}
+
+.step > :not(button, dialog),
+.step-part > :not(button, dialog) {
+  width: 100%;
+}
+
+.step-part {
+  padding-top: var(--q-3);
+  border-top: 1px solid var(--q-line);
+}
+
+@media (max-width: 60rem) {
+  .console-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

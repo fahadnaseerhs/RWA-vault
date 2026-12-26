@@ -12,5 +12,9 @@ export default defineConfig({
   server: { fs: { allow: [repoRoot] } },
   build: { outDir: "dist/web", target: "es2022" },
   optimizeDeps: { exclude: ["@rwa-vault/pq-core"] },
-  test: { environment: "jsdom", include: ["src/**/*.test.{ts,tsx}"] },
+  test: {
+    environment: "jsdom",
+    include: ["src/**/*.test.{ts,tsx}"],
+    setupFiles: ["src/__tests__/setup.ts"],
+  },
 });

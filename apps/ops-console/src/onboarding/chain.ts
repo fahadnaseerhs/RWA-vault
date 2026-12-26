@@ -1,6 +1,6 @@
 /**
- * The page's only contact with the chain: one snapshot reader and four writes (register,
- * submitAttestation, admit, mint). There is deliberately nothing else here (AC-14). The
+ * The lot screens' only contact with the chain: one snapshot reader and five writes (register,
+ * submitAttestation, admit, mint, freeze). There is deliberately nothing else here (AC-14). The
  * owner's `setTokenFor` is shown as calldata for the multisig and never sent.
  */
 import {
@@ -10,8 +10,6 @@ import {
   tokenAbi,
 } from "@rwa-vault/types";
 import {
-  BaseError,
-  ContractFunctionRevertedError,
   createPublicClient,
   createWalletClient,
   custom,
@@ -28,7 +26,10 @@ import {
 import { privateKeyToAccount } from "viem/accounts";
 import type { Deployment } from "./deployments.js";
 import { ANVIL_CHAIN_ID } from "./custodian.js";
-import type { AssetSnapshot, AssetStateValue, DecodedRevert } from "./logic.js";
+import type { AssetSnapshot, AssetStateValue } from "./logic.js";
+import { SignerRefused, writer } from "./send.js";
+
+export { ChainRevert, SignerRefused } from "./send.js";
 
 export interface AttestationArgs {
   readonly assetId: Hex;
@@ -47,29 +48,27 @@ export interface OnboardingChain {
   submitAttestation(att: AttestationArgs, envelopeHash: Hex): Promise<Hex>;
   admit(assetId: Hex, intendedSupply: bigint): Promise<Hex>;
   mint(to: Address, amount: bigint): Promise<Hex>;
+  freeze(assetId: Hex, reason: string): Promise<Hex>;
 }
-
-/** A write the chain refused, decoded against the M3 ABIs. */
-export class ChainRevert extends Error {
-  constructor(readonly revert: DecodedRevert | undefined) {
-    super(revert?.errorName ?? "reverted");
-  }
-}
-
-export class SignerRefused extends Error {}
 
 export type SignerChoice =
   | { readonly kind: "injected"; readonly provider: EIP1193Provider }
   | { readonly kind: "anvil-dev-key"; readonly rpcUrl: string; readonly privateKey: Hex };
 
-/**
- * Connects with the operator's Tier 1 agent key (T6.1b point 4). The anvil dev key is
- * accepted on chain 31337 only, and never when it is the deployment's owner.
- */
-export async function connect(
+/** A wallet on a chain that has a deployment. Which roles it may play is for the caller. */
+export interface Connection {
+  readonly pub: PublicClient;
+  readonly wallet: WalletClient;
+  readonly chainId: number;
+  readonly deployment: Deployment;
+  readonly signer: Address;
+}
+
+/** Opens the wallet. The anvil dev key is accepted on chain 31337 only (T6.1b point 4). */
+export async function openWallet(
   choice: SignerChoice,
   deploymentFor: (chainId: number) => Deployment | undefined,
-): Promise<OnboardingChain> {
+): Promise<Connection> {
   let transport: Transport;
   let account: Account | Address;
   if (choice.kind === "injected") {
@@ -84,11 +83,44 @@ export async function connect(
   const pub = createPublicClient({ transport });
   const chainId = await pub.getChainId();
   const deployment = deploymentFor(chainId);
-  const signer = typeof account === "string" ? account : account.address;
-  const problem = signerProblem(choice.kind, chainId, signer, deployment);
+  const problem = networkProblem(choice.kind, chainId, deployment);
   if (problem || !deployment) throw new SignerRefused(problem);
   const wallet = createWalletClient({ account, transport });
+  const signer = typeof account === "string" ? account : account.address;
+  return { pub, wallet, chainId, deployment, signer };
+}
+
+/** Connects with one of the two Tier 1 keys, agent or submitter (D3); never the owner's. */
+export async function connect(
+  choice: SignerChoice,
+  deploymentFor: (chainId: number) => Deployment | undefined,
+): Promise<OnboardingChain> {
+  const { pub, wallet, chainId, deployment, signer } = await openWallet(choice, deploymentFor);
+  const problem = signerProblem(choice.kind, chainId, signer, deployment);
+  if (problem) throw new SignerRefused(problem);
   return viemChain(pub, wallet, chainId, deployment, signer);
+}
+
+function networkProblem(
+  kind: SignerChoice["kind"],
+  chainId: number,
+  deployment: Deployment | undefined,
+): string | undefined {
+  if (kind === "anvil-dev-key" && chainId !== ANVIL_CHAIN_ID) {
+    return "The anvil dev key is only allowed on the local anvil chain (31337).";
+  }
+  if (!deployment) return `No M3 deployment is known for chain ${chainId}.`;
+  return undefined;
+}
+
+export type SignerRole = "agent" | "submitter";
+
+/** Which of the two Tier 1 roles this key holds in the deployment, if either (D3). */
+export function signerRole(signer: Address, d: Deployment): SignerRole | undefined {
+  const s = signer.toLowerCase();
+  if (s === d.agent.toLowerCase()) return "agent";
+  if (s === d.submitter?.toLowerCase()) return "submitter";
+  return undefined;
 }
 
 /** Why a signer may not be used, or undefined when it may (T6.1b point 4). */
@@ -98,12 +130,13 @@ export function signerProblem(
   signer: Address,
   deployment: Deployment | undefined,
 ): string | undefined {
-  if (kind === "anvil-dev-key" && chainId !== ANVIL_CHAIN_ID) {
-    return "The anvil dev key is only allowed on the local anvil chain (31337).";
-  }
-  if (!deployment) return `No M3 deployment is known for chain ${chainId}.`;
+  const problem = networkProblem(kind, chainId, deployment);
+  if (problem || !deployment) return problem;
   if (signer.toLowerCase() === deployment.owner.toLowerCase()) {
-    return "That is the owner key. The console never signs as the owner; use the agent key.";
+    return "That is the owner key. The console never signs as the owner; use the agent or submitter key.";
+  }
+  if (!signerRole(signer, deployment)) {
+    return "That key is neither the agent nor the submitter of this deployment.";
   }
   return undefined;
 }
@@ -118,37 +151,7 @@ function viemChain(
   const read = <T>(address: Address, abi: Abi, functionName: string, args: unknown[] = []) =>
     pub.readContract({ address, abi, functionName, args }) as Promise<T>;
 
-  async function write(
-    address: Address,
-    abi: Abi,
-    functionName: string,
-    args: unknown[],
-  ): Promise<Hex> {
-    try {
-      const { request } = await pub.simulateContract({
-        address,
-        abi,
-        functionName,
-        args,
-        account: wallet.account ?? signer,
-      });
-      const hash = await wallet.writeContract({ ...request, chain: null } as never);
-      await pub.waitForTransactionReceipt({ hash });
-      return hash;
-    } catch (e) {
-      if (e instanceof BaseError) {
-        const r = e.walk((x) => x instanceof ContractFunctionRevertedError);
-        if (r instanceof ContractFunctionRevertedError) {
-          throw new ChainRevert(
-            r.data
-              ? { errorName: r.data.errorName, args: r.data.args as readonly unknown[] }
-              : undefined,
-          );
-        }
-      }
-      throw e;
-    }
-  }
+  const write = writer(pub, wallet, chainId, signer);
 
   return {
     chainId,
@@ -185,8 +188,13 @@ function viemChain(
         assetId,
       ]);
       const latest = has
-        ? await read<{ seq: bigint }>(src, custodianAttestationSourceAbi, "latest", [assetId])
-        : { seq: 0n };
+        ? await read<{ seq: bigint; reserve: bigint; valuationTs: bigint }>(
+            src,
+            custodianAttestationSourceAbi,
+            "latest",
+            [assetId],
+          )
+        : { seq: 0n, reserve: 0n, valuationTs: 0n };
       const envelope = await read<Hex>(src, custodianAttestationSourceAbi, "envelopeHashOf", [
         assetId,
       ]);
@@ -200,6 +208,8 @@ function viemChain(
         valuationTs: BigInt(valuationTs),
         window: BigInt(window),
         sourceSeq: BigInt(latest.seq),
+        sourceReserve: BigInt(latest.reserve),
+        sourceValuationTs: BigInt(latest.valuationTs),
         sourceEnvelopeHash: envelope,
         metadataHash,
         now: block.timestamp,
@@ -215,5 +225,7 @@ function viemChain(
     admit: (assetId, intended) =>
       write(d.assetRegistry, assetRegistryAbi, "admit", [assetId, intended]),
     mint: (to, amount) => write(d.token, tokenAbi, "mint", [to, amount]),
+    freeze: (assetId, reason) =>
+      write(d.assetRegistry, assetRegistryAbi, "freeze", [assetId, reason]),
   };
 }

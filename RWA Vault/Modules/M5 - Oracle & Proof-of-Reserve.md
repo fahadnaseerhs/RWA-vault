@@ -15,6 +15,6 @@ status: not-started
 - [ ] ML-DSA-44 signing of each accepted round; `PriceOracle.sol` re-verifies the signer role and monotonicity
 - [ ] Explicit-refusal failure mode: no round is committed if any check fails, and prices are never extrapolated
 - [ ] Heartbeat freshness gate per asset class (60 s for gold). A stale price freezes new borrows/locks but never blocks repay or withdraw.
-- [ ] Custodian re-attestation flow that reuses the M3 predicate
+- [ ] Custodian re-attestation flow that reuses the M3 predicate; reserves must come through the witnessed source, never directly from the oracle ([[Specs/T8.5 - Slip Book Protocol Implementation|slip book protocol]] §5.6)
 
 Prev: [[M4 - Vault Accounting]] · Next: [[M8 - Settlement Rail]] · Up: [[All Modules]]

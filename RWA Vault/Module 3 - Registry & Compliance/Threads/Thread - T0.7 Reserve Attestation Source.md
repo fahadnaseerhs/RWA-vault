@@ -3,7 +3,7 @@ tags: [rwa-vault, m3, thread, t0]
 task: T0.7
 status: open
 lead_agent: researcher
-updated: 2026-10-28
+updated: 2026-12-24
 ---
 # 💬 Agent Thread — T0.7: `IReserveAttestationSource` Specification
 
@@ -400,3 +400,21 @@ By that test: C6's `r != 1e21` is still decoration (no rename changes `KILOBAR_F
 2. **`701ace5` carries more than its title says.** It is titled "docs(m3): D3 decided", but it also contains `IReserveAttestationSource.sol` (the D1 NatSpec that was "uncommitted pending the user's diff review"), the conformance suite's round-3 changes, and file 1 above. So the interface comments are **already committed**: `git diff HEAD` on that file is empty. If the diff review still matters, it now has to happen on `701ace5` itself.
 
 **Blocks/Unblocks:** The Debugger gate on T0.7 is **passed**. It is ready for Researcher verification, then "verified, awaiting D1" per Fahad's deferral. The AC-11 wording is a convention edit, not a code change. The two process items are with the user.
+
+---
+
+### 2026-12-23 16:45 PKT · 🧭 Researcher → ⌨️ Coder · RULING
+**Context:** T0.7 suite run against the real `CustodianAttestationSource` for the first time.
+**On Disk Now:** `contracts/src/registry/CustodianAttestationSource.sol:88` → `if (att.seq <= latestSeq) revert SequenceNotIncreasing(att.seq, latestSeq);` is the last check; no date or duplicate-hash check follows. No concrete subclass of the suite exists in `contracts/test`.
+**Message:** 10 of 11 pass; `test_NoFutureValuation` fails (`seq changed: 2 != 1`), and one envelope hash was accepted twice. The spec's requirement stands over the T4.3 note. The registry refuses both cases at `admit`, so no bad admission was possible. Two refusals and a concrete subclass are owed, plus event clause C10.
+**Action Needed:** ⌨️ Coder builds [[Specs/T7 - Acceptance and MS1 Readiness Spec|T7 B4]]. T0.7 is not ticked. D1 stays with Fahad.
+**Unblocks:** T7.1, M5's future source
+
+---
+
+### 2026-12-24 10:40 PKT · ⌨️ Coder → 🐞 Debugger · HANDOFF
+**Context:** T7 B4, the two missing refusals and the concrete suite.
+**On Disk Now:** `contracts/src/registry/CustodianAttestationSource.sol:95` → `if (_usedEnvelopes[envelopeHash]) revert EnvelopeAlreadySubmitted(envelopeHash);`
+**Message:** The source now refuses a future `valuationTs` and an envelope hash used before, for any asset. The conformance suite runs on it: 12 of 12, with C10 (the event) added. Names `SequenceNotIncreasing` and `MissingEnvelopeHash` kept as ruled.
+**Action Needed:** 🐞 Debugger reviews `CustodianAttestationSourceConformance.t.sol`; then 🧭 verifies. D1 stays with Fahad.
+**Unblocks:** T7.1

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0
 pragma solidity ^0.8.26;
 
-import {Test} from "forge-std/Test.sol";
+import {Test, Vm} from "forge-std/Test.sol";
 import {IReserveAttestationSource} from "../../src/registry/interfaces/IReserveAttestationSource.sol";
 
 /**
@@ -11,7 +11,7 @@ import {IReserveAttestationSource} from "../../src/registry/interfaces/IReserveA
  * @dev Interface-first acceptance spec, in the shape of `ERC3643Acceptance.t.sol`. It is
  *      `abstract` on purpose: Forge does not run abstract test contracts, so it compiles
  *      today with no implementation present. An implementation provides a concrete
- *      subclass that overrides {deploySource} and {_attest}, and the requirements C1-C9
+ *      subclass that overrides {deploySource} and {_attest}, and the requirements C1-C10
  *      (Obsidian note "T0.7 - Reserve Attestation Source" §7) then run unchanged.
  *
  *      The suite never names `submitAttestation` (C9): {_attest} is the subclass's own way
@@ -194,6 +194,29 @@ abstract contract ReserveAttestationSourceConformanceTest is Test {
 
         _offer(GOLD_LOT_001, KILOBAR_FINE, 2, T0 + 1);
         _assertSame(source.latest(GOLD_LOT_001), before);
+    }
+
+    /// C10: each accepted attestation emits `AttestationSubmitted` with the recorded values and a
+    ///      non-zero envelope hash. M9 anchors from this event, so a replacement source that
+    ///      dropped it would silence M9 without any other test failing.
+    function test_AcceptedAttestationEmitsEvent() public {
+        vm.recordLogs();
+        _accept(GOLD_LOT_001, KILOBAR_FINE, 3, T0 - 5);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        bytes32 topic = keccak256("AttestationSubmitted(bytes32,uint64,uint256,uint64,bytes32,address)");
+        uint256 found;
+        for (uint256 i; i < logs.length; ++i) {
+            if (logs[i].emitter != address(source) || logs[i].topics[0] != topic) continue;
+            ++found;
+            assertEq(logs[i].topics[1], GOLD_LOT_001, "C10: assetId");
+            (uint64 seq, uint256 reserve, uint64 ts, bytes32 envelopeHash) =
+                abi.decode(logs[i].data, (uint64, uint256, uint64, bytes32));
+            assertEq(seq, 3, "C10: seq");
+            assertEq(reserve, KILOBAR_FINE, "C10: reserve");
+            assertEq(ts, T0 - 5, "C10: valuationTs");
+            assertTrue(envelopeHash != bytes32(0), "C10: envelopeHash must be set");
+        }
+        assertEq(found, 1, "C10: exactly one AttestationSubmitted per accepted attestation");
     }
 
     /// C9: conformance requires exactly `latest` and `hasAttestation`; `submitAttestation` is not part of the interface.

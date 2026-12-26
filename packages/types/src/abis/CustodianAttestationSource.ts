@@ -115,6 +115,11 @@ export const custodianAttestationSourceAbi = [
   { type: "error", name: "EmptyAssetId", inputs: [] },
   {
     type: "error",
+    name: "EnvelopeAlreadySubmitted",
+    inputs: [{ name: "envelopeHash", type: "bytes32", internalType: "bytes32" }],
+  },
+  {
+    type: "error",
     name: "InvalidSubmitter",
     inputs: [{ name: "account", type: "address", internalType: "address" }],
   },
@@ -141,5 +146,13 @@ export const custodianAttestationSourceAbi = [
     type: "error",
     name: "SubmitterUnchanged",
     inputs: [{ name: "account", type: "address", internalType: "address" }],
+  },
+  {
+    type: "error",
+    name: "ValuationInFuture",
+    inputs: [
+      { name: "valuationTs", type: "uint64", internalType: "uint64" },
+      { name: "blockTime", type: "uint64", internalType: "uint64" },
+    ],
   },
 ] as const;

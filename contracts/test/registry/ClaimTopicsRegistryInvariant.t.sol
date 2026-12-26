@@ -68,6 +68,8 @@ contract ClaimTopicsRegistryInvariantTest is Test {
     /// forge-config: default.invariant.depth = 128
     /// forge-config: ci.invariant.runs = 256
     /// forge-config: ci.invariant.depth = 500
+    /// forge-config: ms1.invariant.runs = 10000
+    /// forge-config: ms1.invariant.depth = 50
     function invariant_TopicSetStaysValid() public view {
         uint256[] memory t = reg.getClaimTopics();
         uint256 kyc = reg.KYC_TOPIC();

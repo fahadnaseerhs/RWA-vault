@@ -9,12 +9,14 @@ import { readFileSync } from "node:fs";
 import {
   BAD_ATTESTATION_SIG_SENTENCE,
   MalformedAttestationError,
+  admittedValuationStaleCondition,
   durationText,
   metadataHash,
   parseFixtureAttestation,
   reserveTooLowSentence,
   staleSequenceSentence,
   valuationInFutureSentence,
+  valuationSourceProblem,
   valuationStaleSentence,
 } from "../index.js";
 import { GOLD_LOT_001, GOLD_LOT_001_METADATA_HASH } from "./fixtures.js";
@@ -41,6 +43,8 @@ function sentenceFor(v: Vector): string {
       return reserveTooLowSentence(a, b);
     case "ValuationStale":
       return valuationStaleSentence(a, b, BigInt(v.now));
+    case "AdmittedValuationStale":
+      return admittedValuationStaleCondition(a, b);
     case "ValuationInFuture":
       return valuationInFutureSentence(a, b);
     default:
@@ -49,7 +53,7 @@ function sentenceFor(v: Vector): string {
 }
 
 test("every shared sentence vector matches the TS sentence table", () => {
-  assert.ok(vectors.length >= 5);
+  assert.ok(vectors.length >= 6);
   for (const v of vectors) assert.equal(sentenceFor(v), v.sentence, v.kind);
 });
 
@@ -87,4 +91,12 @@ test("parseFixtureAttestation rejects a key carried in the envelope", () => {
     () => parseFixtureAttestation(enc({ ...env, publicKey: "AAAA" })),
     (e: unknown) => e instanceof MalformedAttestationError && /publicKey/.test(e.message),
   );
+});
+
+test("AC-T5.3a-5: off the practice chain the source must say that the custodian is simulated", () => {
+  const fixture = "FIXTURE - synthetic, not a quote; per FINE gram";
+  assert.equal(valuationSourceProblem(fixture, 31337), undefined);
+  assert.match(valuationSourceProblem(fixture, 421614) ?? "", /practice/);
+  assert.match(valuationSourceProblem("LBMA PM fix", 421614) ?? "", /simulated custodian/);
+  assert.equal(valuationSourceProblem("SIMULATED CUSTODIAN - QORA demo", 421614), undefined);
 });

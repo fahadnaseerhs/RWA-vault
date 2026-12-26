@@ -15,7 +15,7 @@ updated: 2026-11-28
   ├── M0 Foundation & Devnet       : 🟡 57% Done (4/7 tasks)
   ├── M1 Post-Quantum Core         : 🔵 52% Done (53/102 tasks; Stages 0–3 complete, Stage 4–5 unblocked)
   ├── M2 PQ-PKI & Envelope Codec   : 🟠 10% Skeleton (PqEnvelope type & condition list exist)
-  ├── M3 Registry & Compliance     : 🔵 40% T1 Identity Layer Done (T0+T1 complete; 28 decisions locked)
+  ├── M3 Registry & Compliance     : 🔵 T1–T4 done; T0, T5, T6 in progress; T7, T8 specified
   └── M4 Vault Accounting          : ⬜ 0% Not Started (Queued for Sprint 3)
 
 [Phase 2: Investment Path (W7–W11)] ──────────────────────► MS2 Gate: PKR 5,000 deposit → offline Merkle proof
@@ -66,8 +66,8 @@ updated: 2026-11-28
   | Stage 1 | Crate skeleton & Falcon slice | 18 | **18** | ✅ 100% (`afe574c`) |
   | Stage 2 | Full algorithm matrix | 17 | **17** | ✅ 100% (`e13b18a`) |
   | Stage 3 | Runtime adapters (Node + WASM) | 15 | **15** | ✅ 100% — VERIFY ✅ 2026-11-28 (PR #70 merged) |
-  | Stage 4 | NIST CAVP/ACVP Conformance | 18 | **0** | 🟢 Unblocked — assigned to Hassan Attique |
-  | Stage 5 | Benchmarks (Latency/Gas) | 12 | **0** | 🟢 Unblocked — assigned to Fawaz Asif |
+  | Stage 4 | NIST CAVP/ACVP Conformance | 18 | **0** | 🟢 Unblocked — Fahad (version 1) |
+  | Stage 5 | Benchmarks (Latency/Gas) | 12 | **0** | 🟢 Unblocked — Fahad (version 1) |
   | Stage 6 | ETHFALCON Dispute Verifier | 10 | **0** | ⬜ Blocked on S4 |
   | Stage 7 | Release Gate & Packaging | 9 | **0** | ⬜ Final stage |
 - **Stage 3 Closure Notes (2026-11-28):**
@@ -77,8 +77,8 @@ updated: 2026-11-28
   - [ ] **S3-05:** Prebuild CI — descoped from MS1 (Q01 = D: Rust mandatory, revisit at release).
   - Q03 decided (B): SLH-DSA signing split kept (native rejects, WASM signs). Encoded in S3-10 test.
 - **Next Up:**
-  - Hassan: T4 Conformance (S4-01 to S4-18) — ACVP vectors, Falcon KATs, golden vectors, differential oracle, report emitter.
-  - Fawaz: T5 Benchmarks (S5-01 to S5-12) — criterion harness, browser harness, environment registration, thresholds.
+  - Fahad: T4 Conformance (S4-01 to S4-18) — ACVP vectors, Falcon KATs, golden vectors, differential oracle, report emitter.
+  - Fahad: T5 Benchmarks (S5-01 to S5-12) — criterion harness, browser harness, environment registration, thresholds.
 
 ---
 
@@ -99,26 +99,18 @@ updated: 2026-11-28
 ---
 
 ### M3 — Registry & Compliance (`contracts/src/`, `packages/types`)
-- **True Status:** 🔵 Active Build Sprint — T1 Identity Layer Complete, T2 Next
-- **Decisions Locked:** **28 of 28 Decided** (Q1–Q16 closed 2026-10-27; Q17–Q25 closed 2026-10-28; Q27–Q28 closed 2026-11-12).
+- **True Status:** 🔵 Contracts, onboarding command and console page exist. Not ready for MS1: the screens and the public deployment remain.
+- **Decisions:** all Module 3 questions decided. → [[Decisions/Open Questions for Fahad|Index]]
 - **Code Census:**
   - ERC-3643 interface suite in `contracts/src/` (8 interfaces, 497 lines).
   - Acceptance suite in `contracts/test/registry/ERC3643Acceptance.t.sol` (101 lines, 6 guarantees).
   - Identity layer: `ClaimTopicsRegistry`, `TrustedIssuersRegistry`, `IdentityRegistryStorage`, `IdentityRegistry` (898 lines production).
   - 9 copy-vendored onchain-id files with PROVENANCE.json + DIGESTS.sha256 (ADR 0031).
-  - 115 tests across 7 suites (unit, invariant, integration, acceptance).
+  - 328 contract tests pass, plus the Arbitrum Sepolia fork test (2026-12-27).
   - AssetRegistry interface: `IAssetRegistry.sol` (259 lines, 12 views, 3 agent, 7 owner, 11 events, 21 errors, 22 selectors).
   - Reserve seam interface: `IReserveAttestationSource.sol` (52 lines).
   - Types & Schema: `packages/types/src/onboarding.ts` (394 lines) + parity tests (318 lines).
-- **Immediate Task Board:**
-  - [x] **T0.6:** `IAssetRegistry.sol` & `AssetRegistryMock` verified clean through 2-round loop.
-  - [ ] **T0.7:** Complete research and spec note for `IReserveAttestationSource.sol`.
-  - [x] **T1 (all):** Identity Layer complete — 4 contracts, vendored onchain-id, 115 tests, Q27/Q28 decided (`61f2e90`).
-  - [ ] **T2.2:** Implement `AssetLiveModule.sol` (vetoes **mints** unless asset is LIVE; transfers continue — ADR 0019 §6).
-  - [ ] **T4.1:** Implement `AssetRegistry.sol` state machine (`UNREGISTERED` → `PENDING` → `LIVE` → `FROZEN`).
-  - [ ] **T4.2:** Implement the admission predicate (4 clauses per ADR 0017; 5th only if Q17 keeps the insurer 2-of-2).
-  - [ ] **T6.0:** Batch 2 applied and 32/32 green on disk (2026-10-27) — awaiting Researcher VERIFY.
-  - [ ] **T6.1a:** Forge onboarding script `contracts/script/OnboardAsset.s.sol`.
+- **Immediate Task Board:** [[Tasks/M3 Task Board and Todo|M3 Task Board]]. Next: work order batch 6, the screens.
 
 ---
 

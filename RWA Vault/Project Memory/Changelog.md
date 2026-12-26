@@ -1,6 +1,6 @@
 ---
 tags: [rwa-vault, changelog, log]
-updated: 2026-10-27
+updated: 2026-12-27
 ---
 # 📜 Project Changelog
 
@@ -8,6 +8,44 @@ updated: 2026-10-27
 > *Full historical verbose essays are preserved without loss in:* [[_Archive/2026-10-27_pre_restructure/Changelog_legacy_full.md\|Changelog Legacy Archive]].
 
 ---
+
+### 2026-12-27
+- **2026-12-27:** Investor approval and freeze screens built, submitter screen made ready for Arbitrum Sepolia, browser loader fault fixed; proven on local chains, waiting for the Debugger. → [[Threads/Thread - T7 Acceptance & MS1 Readiness|Thread T7]]
+- **2026-12-27:** Researcher VERIFY ✅: T5.2, T7.2 and T8.2 done, batches 1 to 4 closed; T7.1 waits for GitHub's checks. Q36 decided. README rewritten. → [[Threads/Thread - T7 Acceptance & MS1 Readiness|Thread T7]]
+- **2026-12-27:** Shared design package, restyled console and public gold registry page built on the local chain, waiting for Fahad's approval of the look; a Module 1 loader fault that breaks the console in browsers was found. → [[Threads/Thread - T7 Acceptance & MS1 Readiness|Thread T7]]
+- **2026-12-27:** M3 Debugger defects DBG-01 to DBG-18 all fixed, re-checked and closed; uncommitted. → [[Threads/Rounds/T7 - Debugger Report (M3 gate)|Debugger report §9]]
+
+### 2026-12-27
+- **2026-12-27:** Q39 and Q40 decided: a Deploy screen, and an early public test copy. Deploy screen, investor approval and custodian desk researched and specified. → [[Threads/Thread - T5 Wiring & Deployment|Thread T5]]
+
+### 2026-12-26
+- **2026-12-26:** M3 work order batches 1 to 4 re-checked by the Debugger and closed by Fahad: 15 of 15 pass, three new low defects (DBG-16 to DBG-18); uncommitted. → [[Threads/Rounds/T7 - Debugger Report (M3 gate)|Debugger report §8]]
+- **2026-12-26:** Screen Design Guide written for all modules: QORA black and gold, in the spirit of mindcorpus.org, nothing copied. → [[Screen Design Guide]]
+- **2026-12-26:** Q38 decided: slip book protocol deferred until after the demo and after February 2027. → [[Threads/Thread - T8 Custodian Attestation Portal|Thread T8]]
+- **2026-12-26:** Closing rule for every module: professional and complete, with screens and the public network where they apply. → [[All Modules#When a module is closed]]
+- **2026-12-26:** Q32 changed: screens, not a command line, for every person, and each module builds its own. Six M3 screens specified. → [[Specs/T6.4 - Screens Plan|Screens plan]]
+- **2026-12-26:** M3 public demo made explicit: gold registry on Arbitrum Sepolia with screens, as T5.3a to T5.3c, T6.4 and T7.4. → [[Threads/Thread - T7 Acceptance & MS1 Readiness|Thread T7]]
+
+### 2026-12-25
+- **2026-12-25:** All remaining M3 Coder work gathered in one work order, demo tasks left out at Fahad's request. → [[Specs/Coder Work Order - M3 remaining tasks|Coder work order]]
+- **2026-12-25:** Slip book protocol (Q37) researched for every module it touches; Q38 opened on when to build it; one new fault found in today's book. → [[Specs/T8.5 - Slip Book Protocol Implementation|T8.5 spec]]
+- **2026-12-25:** M1 Q04 to Q08 decided, option A for all; T4 criteria reworded and ADR 0032 drafted. → [[Threads/Thread - T4 Conformance|Thread T4]]
+- **2026-12-25:** Q37 decided: the custodian slip book becomes a signed transparency log with independent witnesses (production protocol); spec owed by the Researcher. → [[Threads/Thread - T8 Custodian Attestation Portal|Thread T8]]
+- **2026-12-25:** M1 T4 Conformance built and handed to the Researcher, uncommitted: every published vector we run passes on every runtime; Q04 to Q08 and a CI run are still needed. → [[Threads/Thread - T4 Conformance|Thread T4]]
+- **2026-12-25:** Debugger re-check of the M3 fixes: 12 of 13 confirmed, DBG-04 has one case left, two new low defects; Q33 to Q35 are ruled but not built. → [[Threads/Rounds/T7 - Debugger Report (M3 gate)|Debugger report §7]]
+- **2026-12-25:** Debugger's three M3 questions ruled: preview by default, no recovery into the same wallet, alarm when a void slip is on chain. → [[Threads/Thread - T8 Custodian Attestation Portal|Thread T8]]
+- **2026-12-25:** Fahad owns the whole project for version 1; M1 Stages 4 and 5 reassigned to him; Hassan and Fawaz rejoin in version 2. → [[Team]]
+- **2026-12-25:** Hassan and Fawaz dependency removed from M3 version 1: Fahad holds the owner keys and does a self-run; separate holders and the unaided rehearsal move to version 2 (Q22, Q31 changed). → [[Threads/Thread - T7 Acceptance & MS1 Readiness|Thread T7]]
+- **2026-12-25:** M3 Debugger gate review: contracts hold (10,000-run invariants pass, multisig rehearsed on a fork); 13 tool and edge-case defects, five high, returned to the Coder. → [[Threads/Rounds/T7 - Debugger Report (M3 gate)|Debugger report]]
+- **2026-12-25:** Q32 decided: custodian uses a command line for MS1; screens later, after custodian research (T8.6). No Module 3 questions remain open. → [[Threads/Thread - T8 Custodian Attestation Portal|Thread T8]]
+- **2026-12-25:** Q31 decided: Fahad, Hassan and Fawaz hold one owner key each (2-of-3). → [[Threads/Thread - T5 Wiring & Deployment|Thread T5]]
+- **2026-12-25:** Q30 decided: practise on the local fork, demonstrate MS1 on public Arbitrum Sepolia. → [[Threads/Thread - T5 Wiring & Deployment|Thread T5]]
+
+### 2026-12-24
+- **2026-12-24:** M3 blockers B1–B5 and T5.2 built and handed to the Debugger, uncommitted: clean clone builds, commands work on Windows, submitter separate from agent, reserve source conforms, CI widened. → [[Threads/Thread - T7 Acceptance & MS1 Readiness|Thread T7]]
+
+### 2026-12-23
+- **2026-12-23:** M3 research for all remaining tasks written (T0.8, T3.5, T5.2, T5.3, T7, T8; T6.2 corrected); five MS1 blockers found, Q30–Q32 opened. → [[Specs/T7 - Acceptance and MS1 Readiness Spec|T7 spec]]
 
 ### 2026-11-22
 - **2026-11-22:** M1 Stage 3 remainder and Stage 4 assigned to Hassan Attique (ASS01 HAS), Stage 5 to Fawaz Asif (ASS01 FAW); T4 and T5 acceptance criteria logged. → [[Thread - T3 Runtime adapters]], [[T4 - Conformance]], [[T5 - Benchmarks]]

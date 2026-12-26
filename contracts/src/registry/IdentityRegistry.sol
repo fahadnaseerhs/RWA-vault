@@ -139,9 +139,35 @@ contract IdentityRegistry is IIdentityRegistry, OwnerAgentRoles {
             return false;
         }
         for (uint256 t; t < topics.length; ++t) {
-            if (!_hasValidClaim(id, topics[t])) return false;
+            try this.hasValidClaim(id, topics[t]) returns (bool ok) {
+                if (!ok) return false;
+            } catch {
+                return false;
+            }
         }
         return true;
+    }
+
+    /// @notice Returns true if `id` holds a valid claim for `topic` from a trusted issuer.
+    function hasValidClaim(IIdentity id, uint256 topic) external view returns (bool) {
+        IClaimIssuer[] memory trusted;
+        try _issuers.getTrustedIssuersForClaimTopic(topic) returns (IClaimIssuer[] memory list) {
+            trusted = list;
+        } catch {
+            return false;
+        }
+        for (uint256 i; i < trusted.length; ++i) {
+            bytes32 claimId = keccak256(abi.encode(address(trusted[i]), topic));
+            try id.getClaim(claimId) returns (
+                uint256 foundTopic, uint256, address issuer, bytes memory sig, bytes memory data, string memory
+            ) {
+                if (foundTopic != topic || issuer != address(trusted[i])) continue;
+                try trusted[i].isClaimValid(id, topic, sig, data) returns (bool ok) {
+                    if (ok) return true;
+                } catch {}
+            } catch {}
+        }
+        return false;
     }
 
     /// @inheritdoc IIdentityRegistry
@@ -176,26 +202,5 @@ contract IdentityRegistry is IIdentityRegistry, OwnerAgentRoles {
     function _register(address user, IIdentity identity_, uint16 country) private {
         _storage.addIdentityToStorage(user, identity_, country);
         emit IdentityRegistered(user, identity_);
-    }
-
-    function _hasValidClaim(IIdentity id, uint256 topic) private view returns (bool) {
-        IClaimIssuer[] memory trusted;
-        try _issuers.getTrustedIssuersForClaimTopic(topic) returns (IClaimIssuer[] memory list) {
-            trusted = list;
-        } catch {
-            return false;
-        }
-        for (uint256 i; i < trusted.length; ++i) {
-            bytes32 claimId = keccak256(abi.encode(address(trusted[i]), topic));
-            try id.getClaim(claimId) returns (
-                uint256 foundTopic, uint256, address issuer, bytes memory sig, bytes memory data, string memory
-            ) {
-                if (foundTopic != topic || issuer != address(trusted[i])) continue;
-                try trusted[i].isClaimValid(id, topic, sig, data) returns (bool ok) {
-                    if (ok) return true;
-                } catch {}
-            } catch {}
-        }
-        return false;
     }
 }

@@ -64,11 +64,11 @@ These values come from ADR 0010 and must not be changed in code without a supers
 
 ### 2.5 Environments
 
-| Slot | Machine | Who runs it | Where the report is kept |
-|---|---|---|---|
-| D1 | GitHub-hosted `ubuntu-24.04` runner (CI job `pq-native`) | CI, on every commit | CI artefact; used for regression checks |
-| D2 | One team workstation, fixed for the project | By hand, at each milestone gate | Committed under `reports/benchmarks/` |
-| A1 | One physical mid-range Android handset: released within four years, Snapdragon 6-series or Dimensity 700-series class, 4 to 8 GB RAM, Chrome for Android | By hand, at each milestone gate | Committed under `reports/benchmarks/` |
+| Slot | Machine                                                                                                                                                  | Who runs it                     | Where the report is kept                |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | --------------------------------------- |
+| D1   | GitHub-hosted `ubuntu-24.04` runner (CI job `pq-native`)                                                                                                 | CI, on every commit             | CI artefact; used for regression checks |
+| D2   | One team workstation, fixed for the project                                                                                                              | By hand, at each milestone gate | Committed under `reports/benchmarks/`   |
+| A1   | One physical mid-range Android handset: released within four years, Snapdragon 6-series or Dimensity 700-series class, 4 to 8 GB RAM, Chrome for Android | By hand, at each milestone gate | Committed under `reports/benchmarks/`   |
 
 Emulators are not permitted for A1. Before the first registration, Fahad must confirm which workstation is D2 and which handset is A1.
 
@@ -128,13 +128,13 @@ The browser harness is run with `node packages/pq-core/browser-tests/run.mjs`, a
 
 ### 4.3 Where Code Goes
 
-| Item | Location |
-|---|---|
-| Criterion harness (S5-01) | `packages/pq-core/native/benches/pq_bench.rs` |
-| Browser harness and scanner (S5-02, S5-04, S5-05) | `packages/pq-core/browser-tests/` |
-| Native scanner (S5-03) | `packages/pq-core/native/benches/` or a helper module, to be confirmed with the Researcher |
-| Fingerprint and registration (S5-06 to S5-09) | Node script in `packages/pq-core/scripts/`, to be confirmed with the Researcher |
-| Reports and registration file | `packages/pq-core/reports/benchmarks/` |
+| Item                                              | Location                                                                                   |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Criterion harness (S5-01)                         | `packages/pq-core/native/benches/pq_bench.rs`                                              |
+| Browser harness and scanner (S5-02, S5-04, S5-05) | `packages/pq-core/browser-tests/`                                                          |
+| Native scanner (S5-03)                            | `packages/pq-core/native/benches/` or a helper module, to be confirmed with the Researcher |
+| Fingerprint and registration (S5-06 to S5-09)     | Node script in `packages/pq-core/scripts/`, to be confirmed with the Researcher            |
+| Reports and registration file                     | `packages/pq-core/reports/benchmarks/`                                                     |
 
 If you need a crate or package that is not yet listed in `Cargo.toml` or `package.json`, ask in the thread first and record the choice as a decision (section 6). Every new dependency must be pinned in the lockfile.
 

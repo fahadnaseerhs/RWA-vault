@@ -25,10 +25,44 @@ export const MS1_RESERVE_BANNER =
 /** Printed on every receipt of a FIXTURE lot (ADR 0017). */
 export const FIXTURE_RECEIPT_LINE = "MS1 FIXTURE ATTESTATION — NOT INDEPENDENTLY VERIFIED";
 
+/** The committed practice key is known to everyone who has the repository (T5.3a §2). */
+export const PRACTICE_KEY_SENTENCE =
+  "The registered custodian key is the practice key, which is only allowed on the practice chain (31337). " +
+  'Create a new custodian key and put its public half and hash in contracts/script/input/, with a note that says "simulated custodian".';
+
+const PRACTICE_CHAIN_ID = 31337;
+
+/** Why the custodian key described by `note` may not be used on `chainId`, if so (AC-T5.3a-4). */
+export function custodianKeyProblem(note: string | undefined, chainId: number): string | undefined {
+  return chainId !== PRACTICE_CHAIN_ID && /fixture/i.test(note ?? "")
+    ? PRACTICE_KEY_SENTENCE
+    : undefined;
+}
+
+/** Why `valuationBasis.source` may not be used on `chainId`, as in OnboardAsset (AC-T5.3a-5). */
+export function valuationSourceProblem(source: string, chainId: number): string | undefined {
+  if (chainId === PRACTICE_CHAIN_ID) return undefined;
+  if (source.startsWith("FIXTURE")) {
+    return "The price source says FIXTURE, which is only allowed on the practice chain (31337).";
+  }
+  if (!/simulated custodian/i.test(source)) {
+    return 'On a public network the price source must say "simulated custodian".';
+  }
+  return undefined;
+}
+
 export const ASSET_FROZEN_SENTENCE = "This asset is frozen; an operator must resolve it.";
 
 export const WAITING_FOR_OWNER_SENTENCE =
   "Waiting for the owner multisig to bind the token. Re-run this command after it confirms.";
+
+export const WAITING_FOR_SUBMITTER_SENTENCE =
+  "Waiting for the submitter to record this attestation. Re-run this command after it confirms.";
+
+/** The record on chain is not the attestation whose signature was verified (T5.2, D3). */
+export function attestationMismatchSentence(field: string): string {
+  return `The attestation on chain is not the one the custodian signed: ${field} differs. Do not continue; report it.`;
+}
 
 export const MINT_REFUSED_SENTENCE =
   "Compliance refused the mint; the pre-flight passed, so the state changed between the check and the send. Re-run.";
@@ -60,6 +94,18 @@ export function valuationStaleSentence(valuationTs: Num, window: Num, now: Num):
   const n = BigInt(now);
   const ageHours = n > ts ? (n - ts) / 3600n : 0n;
   return `This valuation is ${ageHours} hours old; the limit is ${durationText(window)}. ${ENVELOPE_TIMESTAMP_NOTE}`;
+}
+
+/**
+ * A LIVE asset whose admitted valuation went stale before the mint, and the route to refresh it.
+ * `m3:onboard` never re-admits by itself (T6.1a ruling of 2026-12-25).
+ */
+export function admittedValuationStaleCondition(valuationTs: Num, window: Num): string {
+  return (
+    `the admitted valuation is not fresh (valuationTs ${valuationTs}, window ${durationText(window)}). ` +
+    "To refresh it: the custodian signs the next slip, then `m3:attest submit`, then " +
+    "`m3:attest admit`, then `m3:onboard` with the new slip (each with --broadcast)"
+  );
 }
 
 export function valuationInFutureSentence(valuationTs: Num, now: Num): string {

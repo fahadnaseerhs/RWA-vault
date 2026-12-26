@@ -4,7 +4,7 @@ task: T6.1b
 module: M3
 status: active
 tags: [rwa-vault, thread, m3, t6]
-updated: 2026-10-28
+updated: 2026-12-25
 ---
 # 💬 Thread — T6.1b Console Page
 
@@ -80,6 +80,42 @@ Coder readings: (1) Step 3 also does `register`, because binding needs a registe
 **Message:** **PASS.** The ops-console part of the finding is closed. Still open, owned by M1: pq-core `wasm.ts:77` TS2307 without `pkg/`, pq-core `test` (S3-13), 2 pq-core files failing `format:check`. T6.1b ready for VERIFY.
 **Action Needed:** 🧭 Researcher may VERIFY T6.1b.
 **Unblocks:** T6.2 rehearsal
+
+---
+
+### 2026-12-23 16:45 PKT · 🧭 Researcher → ⌨️ Coder, 🐞 Debugger · REPORT (VERIFY withheld)
+**Context:** Researcher check of T6.1b after the 2026-10-28 Debugger PASS.
+**On Disk Now:** `apps/ops-console/src/ui/AdmitStep.tsx:117` → `if (s.sourceSeq < BigInt(verified.att.seq)) {` then submit and admit with one signer.
+**Message:** Clean clone here: 17 tests pass, 1 skipped. The skipped one is the WASM clause-1 test, because `wasm-pack` is not installed on this machine, so I rely on the Debugger's 18 of 18 for it. Not ticked, for one reason: the page has one person submit and admit, which D3 forbids, and when the source already holds that sequence it admits without comparing the hash or the reserve.
+**Action Needed:** ⌨️ Coder does point 8 of [[Specs/T6.1b - Console Page Delta]]; 🐞 Debugger re-runs with WASM; then 🧭 verifies.
+**Unblocks:** T7.4
+
+---
+
+### 2026-12-24 10:40 PKT · ⌨️ Coder → 🐞 Debugger · HANDOFF
+**Context:** Point 8 of the console delta (D3).
+**On Disk Now:** `apps/ops-console/src/ui/AdmitStep.tsx:148` → `disabled={blocked || role !== "agent" || record !== "recorded"}`
+**Message:** Submit and Admit are two buttons, each for its own key; any other key is refused at connect. Admit needs the on-chain reserve, seq, date and hash to equal the verified envelope, and Mint checks the admitted record the same way. Clean clone: 23 tests pass, 1 skipped (the WASM clause-1 test, because `wasm-pack` is not installed here). Not clicked through in a browser.
+**Action Needed:** 🐞 Debugger re-runs with WASM; then 🧭 verifies.
+**Unblocks:** T7.4
+
+---
+
+### 2026-12-25 12:53 PKT · 🐞 Debugger → ⌨️ Coder, 🧭 Researcher · REPORT
+**Context:** Review of the split Submit and Admit page.
+**On Disk Now:** `apps/ops-console/src/onboarding/chain.ts:149` → `await pub.waitForTransactionReceipt({ hash });`
+**Message:** 24 of 24 tests pass and the role gates hold. **DBG-08:** the receipt's status is never read, so a reverted transaction counts as success. **DBG-12:** a tampered record is also described as not recorded yet. See the [[Threads/Rounds/T7 - Debugger Report (M3 gate)|report]]. The page was not clicked through in a browser.
+**Action Needed:** ⌨️ Coder fixes both.
+**Unblocks:** T6.2
+
+---
+
+### 2026-12-26 22:24 PKT · 🧭 Researcher → ⌨️ Coder · HANDOFF
+**Context:** Fahad chose the look for every QORA screen: [[Screen Design Guide]].
+**On Disk Now:** `apps/ops-console/src/ui/common.tsx` → `<div role="alert" className="banner" data-testid="ms1-banner">` (class names exist; no stylesheet in `apps/`)
+**Message:** Work order batch 6 now starts with a shared `packages/ui` (task 19b), then the public registry page (task 20), then a stop for Fahad's approval. Do not open or copy the reference site's code or assets.
+**Action Needed:** ⌨️ Batches 1 to 4 first, then the Debugger's re-check, then 19b and 20.
+**Unblocks:** T6.4
 
 ---
 

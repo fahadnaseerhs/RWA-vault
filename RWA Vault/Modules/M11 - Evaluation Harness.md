@@ -15,6 +15,7 @@ status: not-started
 - [ ] RQ2 latency: k6 on testnet, p50/p95 per flow step at 1, 10 and 100 users
 - [ ] RQ4 buffer study: replays of the 2020 and 2024 gold drawdowns plus 10,000 GBM paths at 1σ/2σ/3σ, comparing the control build to Model 5
 - [ ] RQ3 oracle-attack suite: 1/2/3 malicious sources, stale source, large deviation, correlated majority
+- [ ] Slip book attack tests with and without witnesses, plus gas and delay ([[Specs/T8.5 - Slip Book Protocol Implementation|slip book protocol]] §8)
 - [ ] Verify the non-functional targets in Table 8 of the proposal
 - [ ] Reproduction scripts, dataset package, ADR log and thesis assembly
 

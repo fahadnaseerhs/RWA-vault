@@ -53,6 +53,7 @@ error ForcedTransferNotScheduled(bytes32 id);   error ForcedTransferTimelocked(b
 error ForcedTransferAlreadyScheduled(bytes32 id);
 error RecoveryIdentityMismatch(address lostWallet, address investorOnchainID);
 error RecoveryKeyNotOnIdentity(address newWallet);
+error RecoverySameWallet(address wallet); // ASK-2, 2026-12-25
 error NothingToRecover(address lostWallet);
 ```
 
@@ -113,6 +114,7 @@ would be one more owner power to defend. Tests `vm.warp`. Changing it is a redep
 ADR 0015 names the timelock for `forcedTransfer` only. Recovery is requested by the investor who lost a key, and a
 delay would hurt the person it protects. So `recoveryAddress(lost, new, investorOnchainID)` is **owner-only**
 (multisig) with these guards:
+- `new != lost` (`RecoverySameWallet`), checked first. Otherwise the holder's own registry record is deleted (ASK-2, Fahad, 2026-12-25).
 - `identityRegistry.identity(lost) == investorOnchainID` (`RecoveryIdentityMismatch`).
 - `investorOnchainID` holds `new` as a **management key** (purpose 1), which proves the investor consented
   (`RecoveryKeyNotOnIdentity`). This is the T-REX v4 rule.
@@ -154,7 +156,7 @@ six refusals in §3, in isolation. Mint path: `test_MintToUnverifiedReverts` (`R
 `test_MintWhenAssetPendingReverts`, `test_MintWhenAssetFrozenReverts`, `test_MintWhenReserveStaleReverts`,
 `test_MintBeyondReserveReverts` (all `TransferNotCompliant(address(0), …)`), `test_TransferWhenAssetFrozenSucceeds`
 (ADR 0019 §6). Forced: schedule → early execute reverts `ForcedTransferTimelocked` → warp → succeeds; cancel; double
-schedule. Recovery: all three guards plus the happy path. Batch: length mismatch, cap of 100, and atomic all-or-nothing.
+schedule. Recovery: every guard, including same-wallet, plus the happy path. Batch: length mismatch, cap of 100, and atomic all-or-nothing.
 
 ## 9. Acceptance criteria (the Researcher checks these)
 

@@ -13,7 +13,14 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { keccak256 } from "viem";
-import { ANVIL_CHAIN_ID, REPO_ROOT, loadAddon, rpc, signFixtureAttestation } from "./lib.mjs";
+import {
+  ANVIL_CHAIN_ID,
+  REPO_ROOT,
+  isMain,
+  loadAddon,
+  rpc,
+  signFixtureAttestation,
+} from "./lib.mjs";
 
 /** How far back `--ts stale` dates the valuation: past the 24 h ADR 0018 window. */
 export const STALE_AGE_SECONDS = 2 * 24 * 3600;
@@ -104,6 +111,6 @@ async function cli() {
   return 0;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   process.exitCode = await cli();
 }

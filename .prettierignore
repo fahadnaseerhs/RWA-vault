@@ -30,12 +30,20 @@ contracts/broadcast/
 # Git submodule dependencies (forge-std, openzeppelin) — third-party code
 # that we don't own and shouldn't reformat.
 contracts/lib/
+# Isolated gas snapshots written by `forge test --isolate` — machine-generated.
+contracts/snapshots/
 
 # ─── Rust / WASM output ──────────────────────────────────────────────────
 # wasm-pack output for the pq-core browser build — generated .js/.ts glue code.
 packages/pq-core/pkg/
 # Cargo build output (native compilation of the Rust pq-core crate).
 target/
+
+# ─── Conformance vectors ─────────────────────────────────────────────────
+# Golden vectors are frozen and hashed (SHA256SUMS); fetched ones are pinned.
+packages/pq-core/vectors/project/
+packages/pq-core/vectors/fetched/
+packages/pq-core/reports/
 
 # ─── Vendored PQClean ─────────────────────────────────────────────────────
 # Third-party C at a pinned upstream commit, plus a generated PROVENANCE.md

@@ -7,7 +7,9 @@
 import {
   ASSET_FROZEN_SENTENCE,
   MINT_REFUSED_SENTENCE,
+  admittedValuationStaleCondition,
   assetRegistryAbi,
+  attestationMismatchSentence,
   durationText,
   reserveTooLowSentence,
   sourceHoldsNewerSentence,
@@ -34,6 +36,8 @@ export interface AssetSnapshot {
   readonly valuationTs: bigint;
   readonly window: bigint;
   readonly sourceSeq: bigint;
+  readonly sourceReserve: bigint;
+  readonly sourceValuationTs: bigint;
   readonly sourceEnvelopeHash: Hex;
   readonly metadataHash: Hex;
   /** Latest block timestamp. */
@@ -140,6 +144,41 @@ export function admitClauses(
   ];
 }
 
+/**
+ * Whether the source's latest record is the verified attestation, field by field
+ * (`OnboardAsset._sourceHolds`): "absent" while the source is behind it, "recorded" when equal,
+ * otherwise the sentence to show. The agent never trusts the record without this (D3).
+ */
+export function sourceRecord(
+  att: FixtureAttestation,
+  envelopeHash: Hex,
+  s: AssetSnapshot,
+): "absent" | "recorded" | { readonly sentence: string } {
+  const seq = BigInt(att.seq);
+  if (s.sourceSeq < seq) return "absent";
+  if (s.sourceSeq > seq) return { sentence: sourceHoldsNewerSentence(s.sourceSeq) };
+  if (s.sourceReserve !== BigInt(att.reserve)) {
+    return { sentence: attestationMismatchSentence("reserve") };
+  }
+  if (s.sourceValuationTs !== BigInt(att.valuationTs)) {
+    return { sentence: attestationMismatchSentence("valuationTs") };
+  }
+  if (s.sourceEnvelopeHash.toLowerCase() !== envelopeHash.toLowerCase()) {
+    return { sentence: attestationMismatchSentence("envelopeHash") };
+  }
+  return "recorded";
+}
+
+/** The admitted record must be the verified attestation before a mint (`_matchRegistry`). */
+export function admittedMismatch(att: FixtureAttestation, s: AssetSnapshot): string | undefined {
+  if (s.lastSeq !== BigInt(att.seq)) return attestationMismatchSentence("admitted seq");
+  if (s.reserve !== BigInt(att.reserve)) return attestationMismatchSentence("admitted reserve");
+  if (s.valuationTs !== BigInt(att.valuationTs)) {
+    return attestationMismatchSentence("admitted valuationTs");
+  }
+  return undefined;
+}
+
 /** Seconds left before the envelope goes stale; negative once it has. */
 export function freshnessLeft(att: FixtureAttestation, s: AssetSnapshot): bigint {
   return BigInt(att.valuationTs) + s.window - s.now;
@@ -149,7 +188,7 @@ export function freshnessLeft(att: FixtureAttestation, s: AssetSnapshot): bigint
 export function mintPreflight(s: AssetSnapshot, intendedSupply: bigint): string | undefined {
   if (s.state !== AssetState.LIVE) return "the asset is not LIVE";
   if (s.window === 0n || s.valuationTs > s.now || s.now - s.valuationTs > s.window) {
-    return `the admitted valuation is not fresh (window ${durationText(s.window)}); submit a fresh attestation`;
+    return admittedValuationStaleCondition(s.valuationTs, s.window);
   }
   if (s.totalSupply > s.reserve || intendedSupply > s.reserve - s.totalSupply) {
     return `totalSupply + intendedSupply (${s.totalSupply} + ${intendedSupply}) exceeds the reserve (${s.reserve})`;
@@ -185,8 +224,13 @@ export function describeRevert(err: DecodedRevert | undefined, now: bigint): str
     case "AssetNotLive":
       return "The asset is not LIVE.";
     case "NotAuthorisedAgent":
-    case "NotAuthorisedSubmitter":
       return "The connected key is not an authorised agent for this deployment.";
+    case "NotAuthorisedSubmitter":
+      return "The connected key is not the authorised submitter for this deployment.";
+    case "SequenceNotIncreasing":
+      return staleSequenceSentence(n(0), n(1));
+    case "EnvelopeAlreadySubmitted":
+      return "This signed envelope was already submitted once. Ask the custodian for a new one.";
     case undefined:
       return "The chain refused this step for an unexpected reason. Report it.";
     default:

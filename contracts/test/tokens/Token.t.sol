@@ -440,6 +440,47 @@ contract TokenTest is M3System {
         tok.recoveryAddress(bob, newWallet, address(bobId));
     }
 
+    /// Q34: recovering a wallet to itself would delete the holder's own identity record.
+    function test_RecoveryIntoSameWalletReverts() public {
+        _live();
+        _mint(alice, 10);
+        address aliceId = address(ir.identity(alice));
+        vm.prank(govOwner);
+        vm.expectRevert(abi.encodeWithSelector(Token.RecoverySameWallet.selector, alice));
+        tok.recoveryAddress(alice, alice, aliceId);
+        assertTrue(ir.contains(alice));
+        assertTrue(ir.isVerified(alice));
+        assertEq(tok.balanceOf(alice), 10);
+
+        // It is the first check after onlyOwner: a wrong identity does not hide it.
+        vm.prank(govOwner);
+        vm.expectRevert(abi.encodeWithSelector(Token.RecoverySameWallet.selector, alice));
+        tok.recoveryAddress(alice, alice, address(0));
+    }
+
+    /// The new wallet's own frozen tokens stay frozen; the recovered ones are added to them.
+    function test_RecoveryAddsToFrozenTokensOfNewWallet() public {
+        _live();
+        IIdentity aliceId = ir.identity(alice);
+        address newWallet = makeAddr("alice-second");
+        vm.prank(alice);
+        aliceId.addKey(keccak256(abi.encode(newWallet)), 1, 1);
+        vm.prank(irAgent);
+        ir.registerIdentity(newWallet, aliceId, 586);
+        _mint(alice, 10);
+        _mint(newWallet, 5);
+        vm.startPrank(irAgent);
+        tok.freezePartialTokens(alice, 3);
+        tok.freezePartialTokens(newWallet, 2);
+        vm.stopPrank();
+
+        vm.prank(govOwner);
+        tok.recoveryAddress(alice, newWallet, address(aliceId));
+        assertEq(tok.balanceOf(newWallet), 15);
+        assertEq(tok.getFrozenTokens(newWallet), 5);
+        assertEq(tok.getFrozenTokens(alice), 0);
+    }
+
     function test_RecoveryRejectsNewWalletOfOtherIdentity() public {
         _live();
         _mint(alice, 10);
@@ -631,10 +672,108 @@ contract TokenTest is M3System {
         vm.stopPrank();
     }
 
+    /// Every balance change is reported to the modules once, with its exact arguments.
+    function test_ComplianceHooksReportEveryMovement() public {
+        _live();
+        RecordingModule rec = new RecordingModule();
+        vm.prank(govOwner);
+        mc.addModule(address(rec));
+
+        _mint(alice, 10);
+        _assertHook(rec, 1, "mint", address(0), alice, 10);
+
+        vm.prank(irAgent);
+        tok.burn(alice, 1);
+        _assertHook(rec, 2, "burn", alice, address(0), 1);
+
+        vm.prank(alice);
+        tok.transfer(bob, 2);
+        _assertHook(rec, 3, "transfer", alice, bob, 2);
+
+        vm.prank(govOwner);
+        tok.scheduleForcedTransfer(alice, bob, 3, Token.ForcedTransferReason.COURT_ORDER);
+        vm.warp(block.timestamp + 2 days);
+        vm.prank(govOwner);
+        tok.forcedTransfer(alice, bob, 3);
+        _assertHook(rec, 4, "transfer", alice, bob, 3);
+
+        IIdentity aliceId = ir.identity(alice);
+        address newWallet = makeAddr("alice-new");
+        vm.prank(alice);
+        aliceId.addKey(keccak256(abi.encode(newWallet)), 1, 1);
+        vm.prank(govOwner);
+        tok.recoveryAddress(alice, newWallet, address(aliceId));
+        _assertHook(rec, 5, "transfer", alice, newWallet, 4);
+    }
+
+    /// @dev `n` hooks have been called so far, and the last one is this.
+    function _assertHook(RecordingModule rec, uint256 n, string memory kind, address from, address to, uint256 amount)
+        internal
+        view
+    {
+        assertEq(rec.count(), n, string.concat(kind, ": number of hook calls"));
+        (string memory k, address f, address t, uint256 a) = rec.calls(n - 1);
+        assertEq(k, kind);
+        assertEq(f, from);
+        assertEq(t, to);
+        assertEq(a, amount);
+    }
+
     function test_ComplianceHooksOnlyFromToken() public {
         vm.prank(stranger);
         vm.expectRevert(abi.encodeWithSelector(ModularCompliance.NotBoundToken.selector, stranger));
         IModularCompliance(address(mc)).created(alice, 1);
+    }
+}
+
+/// @notice A compliance module that allows everything and records each hook call (test only).
+contract RecordingModule {
+    struct HookCall {
+        string kind;
+        address from;
+        address to;
+        uint256 amount;
+    }
+
+    HookCall[] public calls;
+
+    function count() external view returns (uint256) {
+        return calls.length;
+    }
+
+    function moduleMintAction(address to, uint256 amount) external {
+        calls.push(HookCall("mint", address(0), to, amount));
+    }
+
+    function moduleBurnAction(address from, uint256 amount) external {
+        calls.push(HookCall("burn", from, address(0), amount));
+    }
+
+    function moduleTransferAction(address from, address to, uint256 amount) external {
+        calls.push(HookCall("transfer", from, to, amount));
+    }
+
+    function bindCompliance(address) external {}
+    function unbindCompliance(address) external {}
+
+    function moduleCheck(address, address, uint256, address) external pure returns (bool) {
+        return true;
+    }
+
+    function isComplianceBound(address) external pure returns (bool) {
+        return true;
+    }
+
+    function canComplianceBind(address) external pure returns (bool) {
+        return true;
+    }
+
+    function isPlugAndPlay() external pure returns (bool) {
+        return true;
+    }
+
+    function name() external pure returns (string memory) {
+        return "RecordingModule";
     }
 }
 

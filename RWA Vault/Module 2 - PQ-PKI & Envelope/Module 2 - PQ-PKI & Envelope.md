@@ -29,6 +29,7 @@ The trust layer: who holds which PQ key, and how every user action and attestati
 ## T1 — `PQKeyRegistry.sol`: three-tier key hierarchy
 - [ ] **T1.1** Key record struct: `keyId`, tier, algorithm, public-key hash, owner, `validFrom`, `validTo`, `successor`
 - [ ] **T1.2** Tier ↔ algorithm enforcement: Tier 0 = SLH-DSA-SHA2-128s, Tier 1 = ML-DSA-65, Tier 2 = Falcon-512
+- [ ] **T1.2a** Give ML-DSA-44 a tier: the slip book checkpoint and witness keys and M5's oracle use it ([[Specs/T8.5 - Slip Book Protocol Implementation|slip book protocol]] §5.6)
 - [ ] **T1.3** Tier 0 offline root registration (the key is made by `pqctl`, M1 S3-12, and never touches a server)
 - [ ] **T1.4** Tier 1 service-key registration, authorised by Tier 0
 - [ ] **T1.5** Tier 2 device-key registration (user devices), authorised by the parent tier

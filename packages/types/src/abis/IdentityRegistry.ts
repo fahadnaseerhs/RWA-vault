@@ -44,6 +44,16 @@ export const identityRegistryAbi = [
   },
   {
     type: "function",
+    name: "hasValidClaim",
+    inputs: [
+      { name: "id", type: "address", internalType: "contract IIdentity" },
+      { name: "topic", type: "uint256", internalType: "uint256" },
+    ],
+    outputs: [{ name: "", type: "bool", internalType: "bool" }],
+    stateMutability: "view",
+  },
+  {
+    type: "function",
     name: "identity",
     inputs: [{ name: "user", type: "address", internalType: "address" }],
     outputs: [{ name: "", type: "address", internalType: "contract IIdentity" }],

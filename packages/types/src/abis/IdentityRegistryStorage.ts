@@ -157,6 +157,11 @@ export const identityRegistryStorageAbi = [
   },
   {
     type: "error",
+    name: "InvalidOwner",
+    inputs: [{ name: "owner_", type: "address", internalType: "address" }],
+  },
+  {
+    type: "error",
     name: "InvalidRegistry",
     inputs: [{ name: "registry", type: "address", internalType: "address" }],
   },

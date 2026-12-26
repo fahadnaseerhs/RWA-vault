@@ -14,7 +14,8 @@ import {Token} from "../../src/tokens/Token.sol";
  * @title M3System
  * @notice Deploys and wires the whole M3 suite with real contracts, in the T5.1 order
  *         (T5.1 spec §2), for one asset. Shared by the T3.6 acceptance suite, the token
- *         unit tests and the T4.5 invariant. `irAgent` is the single Tier 1 key.
+ *         unit tests and the T4.5 invariant. `irAgent` is the agent key and
+ *         `attSubmitter` the separate attestation submitter (D3).
  */
 abstract contract M3System is IdentityFixtures {
     uint64 internal constant WINDOW = 1 hours; // tests use a short tau (Q13 test rule)
@@ -28,6 +29,7 @@ abstract contract M3System is IdentityFixtures {
     string internal constant ASSET_REF = "gold-lot-001";
     bytes32 internal ASSET_ID = keccak256(bytes(ASSET_REF));
     uint64 internal attSeq;
+    address internal attSubmitter = makeAddr("attestation-submitter");
 
     /// @dev T5.1 steps 1-9 and 12: everything wired, token unpaused, no asset bound yet.
     function _deployM3() internal {
@@ -40,7 +42,7 @@ abstract contract M3System is IdentityFixtures {
         vm.startPrank(govOwner);
         assetRegistry.addAgent(irAgent);
         assetRegistry.setValuationWindow(WINDOW);
-        source.addSubmitter(irAgent);
+        source.addSubmitter(attSubmitter);
         assetRegistry.setAttestationSource(address(source));
         mc.addModule(address(liveModule));
         tok = new Token(govOwner, address(ir), address(mc), "QORA Gold Lot 001", "qXAU-001", address(0));
@@ -64,12 +66,12 @@ abstract contract M3System is IdentityFixtures {
     /// @dev Submits a fresh attestation through the real source and admits it.
     function _attestAndAdmit(uint256 reserve) internal {
         attSeq++;
-        vm.startPrank(irAgent);
+        vm.prank(attSubmitter);
         source.submitAttestation(
             IReserveAttestationSource.ReserveAttestation(ASSET_ID, reserve, attSeq, uint64(block.timestamp)),
             keccak256(abi.encode("envelope", attSeq))
         );
+        vm.prank(irAgent);
         assetRegistry.admit(ASSET_ID, 0);
-        vm.stopPrank();
     }
 }

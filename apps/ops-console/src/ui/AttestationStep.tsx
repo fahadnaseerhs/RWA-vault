@@ -1,11 +1,20 @@
 import type { OnboardingInput } from "@rwa-vault/types";
+import {
+  Button,
+  DataList,
+  DataRow,
+  Field,
+  formatDuration,
+  formatGrams,
+  formatTime,
+} from "@rwa-vault/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import type { OnboardingChain } from "../onboarding/chain.js";
 import { checkClause1, type Clause1Result, type VerifyFn } from "../onboarding/clause1.js";
 import { assetIdOf } from "@rwa-vault/types";
 import { freshnessLeft } from "../onboarding/logic.js";
-import { Problem, ReserveBanner, grams } from "./common.js";
+import { Problem, ReserveBanner } from "./common.js";
 
 export type Verified = Extract<Clause1Result, { ok: true }>;
 
@@ -52,13 +61,14 @@ export function AttestationStep({
 
   const left = result?.ok && snap.data ? freshnessLeft(result.att, snap.data) : undefined;
   return (
-    <section>
+    <section className="step">
       <h2>2. Attestation</h2>
       <ReserveBanner />
-      <input
+      <Field
+        label="Custodian attestation"
+        hint="The signed slip from the custodian. Its signature is checked here, in your browser."
         type="file"
         accept="application/json"
-        aria-label="Custodian attestation"
         onChange={async (e) => {
           const f = e.target.files?.[0];
           if (f) await onFile(new Uint8Array(await f.arrayBuffer()));
@@ -67,26 +77,21 @@ export function AttestationStep({
       {busy && <p>Checking the custodian signature…</p>}
       {result && !result.ok && <Problem>{result.reason}</Problem>}
       {result?.ok && (
-        <dl>
-          <dt>Custodian signature</dt>
-          <dd>valid for the registered custodian key</dd>
-          <dt>Reserve</dt>
-          <dd>
-            {grams(BigInt(result.att.reserve))} ({result.att.reserve})
-          </dd>
-          <dt>Sequence</dt>
-          <dd>{result.att.seq}</dd>
-          <dt>Valuation time</dt>
-          <dd>{new Date(result.att.valuationTs * 1000).toISOString()}</dd>
-          <dt>Fresh for</dt>
-          <dd>
-            {left === undefined ? "…" : left > 0n ? `${left} seconds more` : "no longer fresh"}
-          </dd>
-        </dl>
+        <DataList label="Slip">
+          <DataRow name="Custodian signature">Valid for the registered custodian key</DataRow>
+          <DataRow name="Reserve" note={`Exact value: ${result.att.reserve}`}>
+            {formatGrams(BigInt(result.att.reserve))}
+          </DataRow>
+          <DataRow name="Slip number">{result.att.seq}</DataRow>
+          <DataRow name="Valuation time">{formatTime(BigInt(result.att.valuationTs))}</DataRow>
+          <DataRow name="Fresh for">
+            {left === undefined ? "…" : left > 0n ? formatDuration(left) : "No longer fresh"}
+          </DataRow>
+        </DataList>
       )}
-      <button type="button" disabled={!result?.ok} onClick={() => result?.ok && onNext(result)}>
+      <Button kind="main" disabled={!result?.ok} onClick={() => result?.ok && onNext(result)}>
         Next
-      </button>
+      </Button>
     </section>
   );
 }

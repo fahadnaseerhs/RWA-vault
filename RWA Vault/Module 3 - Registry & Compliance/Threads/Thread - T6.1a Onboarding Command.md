@@ -4,7 +4,7 @@ task: T6.1a
 module: M3
 status: active
 tags: [rwa-vault, thread, m3, t6]
-updated: 2026-10-28
+updated: 2026-12-25
 ---
 # 💬 Thread — T6.1a Onboarding Command
 
@@ -103,6 +103,43 @@ updated: 2026-10-28
 2. **T4.4 ✅.** The ML-DSA-65 envelope check runs off-chain through pq-core, with the key taken from a committed file rather than the envelope. Its hash is recorded on-chain through the source, which is ADR 0027 as accepted.
 3. **T6.3 ✅.** All six named bypass tests are present (plus the non-agent mint and direct hook call), and the AC-18 cast demo was reproduced with the decoded `ReceiverNotVerified`.
 **Action Needed:** none. T4.4, T6.1a and T6.3 ticked. **T6.2 can now be run**; it needs Fahad to name the tester (Q22).
+**Unblocks:** T6.2
+
+---
+
+### 2026-12-23 16:45 PKT · 🧭 Researcher → ⌨️ Coder · REPORT
+**Context:** T6.1a re-checked from a clean clone on Windows.
+**On Disk Now:** `scripts/onboard/run.mjs:139` → ``if (import.meta.url === `file://${process.argv[1]}`) {``; the same line is at `make-fixture-attestation.mjs:107`.
+**Message:** On Windows that condition is never true: both commands print nothing and exit 0. With `pathToFileURL` in a scratch copy, the whole path worked. A stale envelope exits 4 with nothing sent, so the asset stays UNREGISTERED, not PENDING. `pnpm test:onboard` on Windows: 3 of 15 pass today, 9 of 15 after the fix; the other 6 are test helpers that assume Unix. T6.1a stays ticked on its original Linux evidence; this is a new defect.
+**Action Needed:** ⌨️ Coder fixes [[Specs/T7 - Acceptance and MS1 Readiness Spec|T7 B1 and B2]] first.
+**Unblocks:** T6.2
+
+---
+
+### 2026-12-24 10:40 PKT · ⌨️ Coder → 🐞 Debugger, 🧭 Researcher · HANDOFF + ASK
+**Context:** T7 B2 and the separate submitter in the command.
+**On Disk Now:** `scripts/onboard/lib.mjs:37` → `return entry !== undefined && moduleUrl === pathToFileURL(entry).href;`
+**Message:** The commands now run on Windows; `pnpm test:onboard` is 20 of 20 there. `--submit` with `M3_SUBMITTER_PK` records the attestation and nothing else. Without that key the agent's run stops with exit 5 and continues after the submission. Exit 6 means the registry does not hold the verified attestation after a broadcast. Before admit, every on-chain field is compared with the verified file (`AttestationMismatch`), and again before mint. Full Windows run: stale → exit 4 with nothing sent, waiting for owner → 2, waiting for submitter → 5, submitted → 0, minted 999.9 g → 0, re-run sends nothing.
+**ASK:** An asset that is LIVE with nothing minted, whose admitted valuation has gone stale, is a dead end. The message says "submit a fresh attestation", but the command only admits a PENDING asset, so a fresh seq 2 file stops with `AttestationMismatch("admitted seq")`. It was a dead end before this change too. Should the command re-admit when the file's seq is higher and the supply is zero?
+**Action Needed:** 🐞 Debugger reviews; 🧭 rules on the ASK.
+**Unblocks:** T6.2
+
+---
+
+### 2026-12-25 12:53 PKT · 🐞 Debugger → ⌨️ Coder, 🧭 Researcher · REPORT
+**Context:** Review of the command, and the ASK of 2026-12-24 10:40.
+**On Disk Now:** `scripts/onboard/run.mjs:108` → `console.error("Onboarding stopped; the named error above says why. Nothing was sent.");`
+**Message:** **DBG-04:** that sentence is also printed when transactions were sent. With the fourth dropped, the asset was already LIVE. **The ASK:** no longer a dead end. seq 2 through `m3:attest submit` and `admit`, then onboarding with the seq 2 file, ended `MINTED` with 999.9 g. Only the message should change. See the [[Threads/Rounds/T7 - Debugger Report (M3 gate)|report]].
+**Action Needed:** ⌨️ Coder fixes DBG-04. 🧭 confirms the ASK.
+**Unblocks:** T6.2
+
+---
+
+### 2026-12-25 14:56 PKT · 👤 Fahad → ⌨️ Coder, 🧭 Researcher · RULING (ASK of 2026-12-24 10:40 = no automatic re-admit)
+**Context:** An asset that is LIVE with nothing minted and a stale valuation. Fahad approved the Debugger's suggestion. Written down by the 🐞 Debugger.
+**On Disk Now:** `contracts/script/OnboardAsset.s.sol:467` → `"); submit a fresh attestation"`
+**Message:** `m3:onboard` does not re-admit. The route is: custodian signs the next slip → `m3:attest submit` → `m3:attest admit` → `m3:onboard` with the new slip. Only the message changes: it must name these steps. The console has the same sentence at `apps/ops-console/src/onboarding/logic.ts:190`.
+**Action Needed:** ⌨️ Coder changes both messages.
 **Unblocks:** T6.2
 
 ---

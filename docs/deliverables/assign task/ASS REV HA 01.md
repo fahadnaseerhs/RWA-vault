@@ -11,11 +11,11 @@ The contract test covers the four checks in AC-09 and follows the repository rul
 
 ## 2. Fixes Required
 
-| # | Area | File and line | Problem | Required fix |
-|---|---|---|---|---|
-| 1 | Build | `packages/pq-core/package.json` | `pnpm build` fails with `Cannot find name 'Buffer'` in `src/native.ts`. `@types/node` is not a devDependency. | Add `@types/node` as a devDependency, then run `pnpm build` until it exits 0. (AC-12) |
-| 2 | Native adapter | `packages/pq-core/src/native.ts` line 78 | `require("../pq-core.node")` is called in a package set to ES modules, where `require` does not exist. | Replace it with `createRequire(import.meta.url)` from `node:module`. Reopen S3-08. |
-| 3 | WASM adapter | `packages/pq-core/src/wasm.ts`, the `init()` function | The web-target `init()` fetches the `.wasm` file by URL. Node's `fetch` cannot read a local file. | Read `pkg/rwa_vault_pq_core_bg.wasm` from disk and pass the bytes to the initialiser. Reopen S3-09. |
+| #   | Area           | File and line                                         | Problem                                                                                                       | Required fix                                                                                        |
+| --- | -------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| 1   | Build          | `packages/pq-core/package.json`                       | `pnpm build` fails with `Cannot find name 'Buffer'` in `src/native.ts`. `@types/node` is not a devDependency. | Add `@types/node` as a devDependency, then run `pnpm build` until it exits 0. (AC-12)               |
+| 2   | Native adapter | `packages/pq-core/src/native.ts` line 78              | `require("../pq-core.node")` is called in a package set to ES modules, where `require` does not exist.        | Replace it with `createRequire(import.meta.url)` from `node:module`. Reopen S3-08.                  |
+| 3   | WASM adapter   | `packages/pq-core/src/wasm.ts`, the `init()` function | The web-target `init()` fetches the `.wasm` file by URL. Node's `fetch` cannot read a local file.             | Read `pkg/rwa_vault_pq_core_bg.wasm` from disk and pass the bytes to the initialiser. Reopen S3-09. |
 
 ## 3. Steps
 

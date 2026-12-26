@@ -3,10 +3,33 @@ pragma solidity ^0.8.26;
 
 import {Test} from "forge-std/Test.sol";
 import {DeployM3} from "../../script/DeployM3.s.sol";
+import {DeployM3Harness} from "../helpers/DeployM3Harness.sol";
 import {OnboardAsset} from "../../script/OnboardAsset.s.sol";
+import {OwnerBatch} from "../../script/OwnerBatch.s.sol";
 import {VerifyWallet} from "../../script/VerifyWallet.s.sol";
 import {IAssetRegistry} from "../../src/registry/interfaces/IAssetRegistry.sol";
 import {IReserveAttestationSource} from "../../src/registry/interfaces/IReserveAttestationSource.sol";
+
+/// @notice `OnboardAsset` with its own files, and a switch in place of `forge script`'s dry run.
+contract OnboardAssetHarness is OnboardAsset {
+    bool internal dryRun;
+
+    function setDryRun(bool on) external {
+        dryRun = on;
+    }
+
+    function path(string memory suffix) external view returns (string memory) {
+        return _deploymentPath(suffix);
+    }
+
+    function _isDryRun() internal view override returns (bool) {
+        return dryRun;
+    }
+
+    function _deploymentPath(string memory suffix) internal view override returns (string memory) {
+        return string.concat(vm.projectRoot(), "/deployments/test-onboard-dry-run", suffix);
+    }
+}
 
 /**
  * @title OnboardAssetTest
@@ -15,10 +38,11 @@ import {IReserveAttestationSource} from "../../src/registry/interfaces/IReserveA
  *         no Node runs inside forge. Clause 1 (the signature) is tested in Node.
  */
 contract OnboardAssetTest is Test {
-    // Well-known anvil test keys (accounts 0-2). Local only; never used off anvil.
+    // Well-known anvil test keys (accounts 0-2 and 4). Local only; never used off anvil.
     uint256 internal constant OWNER_PK = 0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80;
     uint256 internal constant AGENT_PK = 0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d;
     uint256 internal constant ISSUER_PK = 0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a;
+    uint256 internal constant SUBMITTER_PK = 0x47e179ec197488593b187f80a00eb0da91f1b9d0b13f8733639f19c30a34926a;
 
     uint256 internal constant NOW = 1_800_000_000;
     string internal constant ENVELOPE_NOTE =
@@ -54,6 +78,7 @@ contract OnboardAssetTest is Test {
     address internal provider;
     uint256 internal providerPk;
     address internal agent;
+    address internal submitter;
     address internal owner;
 
     function setUp() public {
@@ -63,6 +88,8 @@ contract OnboardAssetTest is Test {
         vm.setEnv("M3_OWNER_PK", vm.toString(OWNER_PK));
         vm.setEnv("M3_AGENT", vm.toString(vm.addr(AGENT_PK)));
         vm.setEnv("M3_AGENT_PK", vm.toString(AGENT_PK));
+        vm.setEnv("M3_SUBMITTER", vm.toString(vm.addr(SUBMITTER_PK)));
+        vm.setEnv("M3_SUBMITTER_PK", vm.toString(SUBMITTER_PK));
         vm.setEnv("M3_KYC_ISSUER_KEY", vm.toString(vm.addr(ISSUER_PK)));
         vm.setEnv("M3_KYC_ISSUER_PK", vm.toString(ISSUER_PK));
         vm.setEnv("M3_ASSET_REF", "gold-lot-001");
@@ -70,12 +97,13 @@ contract OnboardAssetTest is Test {
         vm.setEnv("M3_TOKEN_SYMBOL", "qXAU-001");
         vm.setEnv("M3_VALUATION_WINDOW", "86400");
 
-        d = new DeployM3().run();
+        d = new DeployM3Harness("test-onboard-deploy", true).run();
         script = new OnboardAsset();
         kyc = new VerifyWallet();
         dep = _dep(d);
-        keys = OnboardAsset.Keys({agentPk: AGENT_PK, ownerPk: OWNER_PK});
+        keys = OnboardAsset.Keys({agentPk: AGENT_PK, ownerPk: OWNER_PK, submitterPk: SUBMITTER_PK});
         agent = vm.addr(AGENT_PK);
+        submitter = vm.addr(SUBMITTER_PK);
         owner = vm.addr(OWNER_PK);
         (provider, providerPk) = makeAddrAndKey("provider");
         _kyc(d, provider, providerPk);
@@ -124,7 +152,7 @@ contract OnboardAssetTest is Test {
     function test_OnboardWaitsForOwnerMultisig() public {
         Lot memory l = _lot();
         bytes32 id = keccak256(bytes(l.slug));
-        OnboardAsset.Keys memory noOwner = OnboardAsset.Keys({agentPk: AGENT_PK, ownerPk: 0});
+        OnboardAsset.Keys memory noOwner = OnboardAsset.Keys({agentPk: AGENT_PK, ownerPk: 0, submitterPk: SUBMITTER_PK});
 
         OnboardAsset.Outcome o = script.onboard(_input(l), _verified(_att(l)), dep, noOwner);
         assertEq(uint8(o), uint8(OnboardAsset.Outcome.WaitingForOwner));
@@ -142,7 +170,7 @@ contract OnboardAssetTest is Test {
         script.onboard(_input(_lot()), _verified(_att(_lot())), dep, keys);
 
         // A second lot is a second token (ADR 0016): deploy again, then change only the JSON.
-        DeployM3.Deployment memory d2 = new DeployM3().run();
+        DeployM3.Deployment memory d2 = new DeployM3Harness("test-onboard-deploy", true).run();
         _kyc(d2, provider, providerPk);
         Lot memory l2 = _lot();
         l2.slug = "gold-lot-003";
@@ -164,7 +192,7 @@ contract OnboardAssetTest is Test {
         bytes32 id = keccak256(bytes(l.slug));
         vm.prank(agent);
         d.assetRegistry.register(id, bytes32(0), l.slug);
-        vm.prank(agent);
+        vm.prank(submitter);
         d.attestationSource
             .submitAttestation(
                 IReserveAttestationSource.ReserveAttestation(id, 999.9e18, 2, uint64(NOW - 60)), keccak256("other")
@@ -264,13 +292,20 @@ contract OnboardAssetTest is Test {
                 err = abi.encodeWithSelector(IAssetRegistry.ValuationStale.selector, uint64(a), uint64(b));
             } else if (kind == keccak256("ValuationInFuture")) {
                 err = abi.encodeWithSelector(IAssetRegistry.ValuationInFuture.selector, uint64(a), uint64(b));
+            } else if (kind == keccak256("AdmittedValuationStale")) {
+                assertEq(
+                    script.describeStaleAdmission(uint64(a), uint64(b)),
+                    vm.parseJsonString(json, string.concat(p, ".sentence"))
+                );
+                ++n;
+                continue;
             } else {
                 revert("unknown vector kind");
             }
             assertEq(script.describeAdmitError(err), vm.parseJsonString(json, string.concat(p, ".sentence")));
             ++n;
         }
-        assertGe(n, 5);
+        assertGe(n, 6);
     }
 
     // ---------------------------------------------------------------- pre-flight (AC-7, AC-20..22)
@@ -305,10 +340,12 @@ contract OnboardAssetTest is Test {
         _registerBindAdmit(l, a);
         vm.warp(NOW + 2 days); // the admitted valuation goes stale before the mint
 
+        // T6.1a ruling of 2026-12-25: the message names the route, this command does not re-admit.
         string memory condition = string.concat(
             "the admitted valuation is not fresh (valuationTs ",
             vm.toString(a.valuationTs),
-            ", window 24 hours); submit a fresh attestation"
+            ", window 24 hours). To refresh it: the custodian signs the next slip, then `m3:attest submit`, then",
+            " `m3:attest admit`, then `m3:onboard` with the new slip (each with --broadcast)"
         );
         vm.expectRevert(abi.encodeWithSelector(OnboardAsset.MintPreflightFailed.selector, condition));
         script.onboard(_input(l), _verified(a), dep, keys);
@@ -318,6 +355,24 @@ contract OnboardAssetTest is Test {
         Lot memory l = _lot();
         vm.chainId(421614);
         vm.expectRevert(abi.encodeWithSelector(OnboardAsset.FixtureSourceOutsideTest.selector, l.source));
+        script.onboard(_input(l), _verified(_att(l)), dep, keys);
+    }
+
+    /// AC-T5.3a-5: a public network shows no lot that does not say its custodian is simulated.
+    function test_OnboardRefusesSourceNotMarkedSimulatedOnPublicNetwork() public {
+        Lot memory l = _lot();
+        l.source = "LBMA PM fix";
+        vm.chainId(421614);
+        vm.expectRevert(abi.encodeWithSelector(OnboardAsset.SourceNotMarkedSimulated.selector, l.source));
+        script.onboard(_input(l), _verified(_att(l)), dep, keys);
+    }
+
+    /// The marked source passes this check: the run stops at the next one, the other-chain slip.
+    function test_OnboardAcceptsSimulatedSourceOnPublicNetwork() public {
+        Lot memory l = _lot();
+        l.source = "SIMULATED CUSTODIAN - QORA demo";
+        vm.chainId(421614);
+        vm.expectRevert(abi.encodeWithSelector(OnboardAsset.AttestationForOtherChain.selector, 421614, 31337));
         script.onboard(_input(l), _verified(_att(l)), dep, keys);
     }
 
@@ -388,7 +443,7 @@ contract OnboardAssetTest is Test {
         bytes32 id = keccak256(bytes(l.slug));
         vm.prank(agent);
         d.assetRegistry.register(id, bytes32(0), l.slug);
-        vm.prank(agent);
+        vm.prank(submitter);
         d.attestationSource
             .submitAttestation(
                 IReserveAttestationSource.ReserveAttestation(id, a.reserve, uint64(a.seq), uint64(a.valuationTs)),
@@ -397,6 +452,136 @@ contract OnboardAssetTest is Test {
 
         script.onboard(_input(l), _verified(a), dep, keys);
         assertTrue(d.assetRegistry.isLive(id));
+    }
+
+    // ---------------------------------------------------------------- T5.2: separate submitter
+
+    /// AC-T5.2-8: without the submitter key the run stops, resumes after a separate submission.
+    function test_OnboardWaitsForSubmitter() public {
+        Lot memory l = _lot();
+        Att memory a = _att(l);
+        bytes32 id = keccak256(bytes(l.slug));
+        OnboardAsset.Keys memory agentOnly = OnboardAsset.Keys({agentPk: AGENT_PK, ownerPk: OWNER_PK, submitterPk: 0});
+
+        OnboardAsset.Outcome o = script.onboard(_input(l), _verified(a), dep, agentOnly);
+        assertEq(uint8(o), uint8(OnboardAsset.Outcome.WaitingForSubmitter));
+        assertEq(uint8(d.assetRegistry.stateOf(id)), uint8(IAssetRegistry.AssetState.PENDING));
+        assertFalse(d.attestationSource.hasAttestation(id));
+
+        o = script.submitVerified(_input(l), _verified(a), dep, SUBMITTER_PK);
+        assertEq(uint8(o), uint8(OnboardAsset.Outcome.Submitted));
+        o = script.submitVerified(_input(l), _verified(a), dep, SUBMITTER_PK);
+        assertEq(uint8(o), uint8(OnboardAsset.Outcome.AlreadySubmitted));
+        assertEq(uint8(d.assetRegistry.stateOf(id)), uint8(IAssetRegistry.AssetState.PENDING)); // submit only
+
+        o = script.onboard(_input(l), _verified(a), dep, agentOnly);
+        assertEq(uint8(o), uint8(OnboardAsset.Outcome.Minted));
+        assertEq(d.token.totalSupply(), l.intendedSupply);
+    }
+
+    /// AC-T5.2-4: right hash and seq, but another field changed. Each stops before `admit`.
+    function test_HostileSubmitterIsCaught() public {
+        _assertHostile("reserve", 9999e18, NOW - 600, _att(_lot()).envelopeHash);
+        _assertHostile("valuationTs", 999.9e18, NOW - 1, _att(_lot()).envelopeHash);
+        _assertHostile("envelopeHash", 999.9e18, NOW - 600, keccak256("other envelope"));
+    }
+
+    function _assertHostile(string memory field, uint256 reserve, uint256 ts, bytes32 envelopeHash) internal {
+        uint256 snap = vm.snapshotState();
+        Lot memory l = _lot();
+        bytes32 id = keccak256(bytes(l.slug));
+        OnboardAsset.Keys memory agentOnly = OnboardAsset.Keys({agentPk: AGENT_PK, ownerPk: OWNER_PK, submitterPk: 0});
+        script.onboard(_input(l), _verified(_att(l)), dep, agentOnly); // registered and bound, waiting
+        vm.prank(submitter);
+        d.attestationSource
+            .submitAttestation(IReserveAttestationSource.ReserveAttestation(id, reserve, 1, uint64(ts)), envelopeHash);
+
+        bytes memory err = abi.encodeWithSelector(OnboardAsset.AttestationMismatch.selector, field);
+        vm.expectRevert(err);
+        script.onboard(_input(l), _verified(_att(l)), dep, agentOnly);
+        vm.expectRevert(err);
+        script.submitVerified(_input(l), _verified(_att(l)), dep, SUBMITTER_PK);
+        assertEq(uint8(d.assetRegistry.stateOf(id)), uint8(IAssetRegistry.AssetState.PENDING));
+        assertEq(d.token.totalSupply(), 0);
+        vm.revertToState(snap);
+    }
+
+    /// An asset admitted on a record nobody signed is LIVE, but this script will not mint on it.
+    function test_OnboardRefusesToMintOnUnsignedAdmission() public {
+        Lot memory l = _lot();
+        Att memory a = _att(l);
+        a.reserve = 5000e18;
+        _registerBindAdmit(l, a);
+        _assertMintRefused(l, "admitted reserve");
+    }
+
+    /// The same for the admitted sequence and valuation time: each differs alone.
+    function test_OnboardRefusesToMintOnOtherAdmittedSeq() public {
+        Lot memory l = _lot();
+        Att memory a = _att(l);
+        a.seq = 2;
+        _registerBindAdmit(l, a);
+        _assertMintRefused(l, "admitted seq");
+    }
+
+    function test_OnboardRefusesToMintOnOtherAdmittedValuationTs() public {
+        Lot memory l = _lot();
+        Att memory a = _att(l);
+        a.valuationTs = NOW - 300;
+        _registerBindAdmit(l, a);
+        _assertMintRefused(l, "admitted valuationTs");
+    }
+
+    function _assertMintRefused(Lot memory l, string memory field) internal {
+        vm.expectRevert(abi.encodeWithSelector(OnboardAsset.AttestationMismatch.selector, field));
+        script.onboard(_input(l), _verified(_att(l)), dep, keys);
+        assertEq(d.token.totalSupply(), 0);
+    }
+
+    /// DBG-06: a dry run must not queue an owner call for a lot that was never registered.
+    function test_DryRunWritesNoOwnerCall() public {
+        OnboardAssetHarness h = new OnboardAssetHarness();
+        // DBG-17: a run that failed earlier leaves this file behind.
+        if (vm.exists(h.path(".owner-calls.json"))) vm.removeFile(h.path(".owner-calls.json"));
+        vm.writeFile(
+            h.path(".json"),
+            string.concat(
+                '{"identityRegistry":"',
+                vm.toString(address(d.identityRegistry)),
+                '","assetRegistry":"',
+                vm.toString(address(d.assetRegistry)),
+                '","attestationSource":"',
+                vm.toString(address(d.attestationSource)),
+                '","token":"',
+                vm.toString(address(d.token)),
+                '"}'
+            )
+        );
+        // Off anvil the owner key is never used, so the run stops at the owner call.
+        vm.chainId(421614);
+        Lot memory l = _lot();
+        l.source = "SIMULATED CUSTODIAN - test";
+        Att memory a = _att(l);
+        a.chainId = 421614;
+        vm.writeFile(h.path(".input.json"), _input(l));
+        vm.writeFile(h.path(".verified.json"), _verified(a));
+        vm.setEnv("ONBOARD_INPUT", h.path(".input.json"));
+        vm.setEnv("ONBOARD_VERIFIED", h.path(".verified.json"));
+
+        h.setDryRun(true);
+        assertEq(uint8(h.run()), uint8(OnboardAsset.Outcome.WaitingForOwner));
+        assertFalse(vm.exists(h.path(".owner-calls.json")), "a dry run wrote owner-calls.json");
+
+        h.setDryRun(false);
+        assertEq(uint8(h.run()), uint8(OnboardAsset.Outcome.WaitingForOwner));
+        OwnerBatch.Call[] memory calls = new OwnerBatch().parseCalls(vm.readFile(h.path(".owner-calls.json")));
+        assertEq(calls.length, 1);
+        assertEq(calls[0].to, address(d.assetRegistry));
+
+        string[4] memory files = [".json", ".input.json", ".verified.json", ".owner-calls.json"];
+        for (uint256 i; i < files.length; ++i) {
+            vm.removeFile(h.path(files[i]));
+        }
     }
 
     // ---------------------------------------------------------------- metadataHash golden vector
@@ -526,14 +711,14 @@ contract OnboardAssetTest is Test {
     /// @dev What an earlier run that stopped after admit, before mint, leaves on chain.
     function _registerBindAdmit(Lot memory l, Att memory a) internal {
         bytes32 id = keccak256(bytes(l.slug));
-        vm.startPrank(agent);
+        vm.prank(agent);
         d.assetRegistry.register(id, bytes32(0), l.slug);
+        vm.prank(submitter);
         d.attestationSource
             .submitAttestation(
                 IReserveAttestationSource.ReserveAttestation(id, a.reserve, uint64(a.seq), uint64(a.valuationTs)),
                 a.envelopeHash
             );
-        vm.stopPrank();
         vm.prank(owner);
         d.assetRegistry.setTokenFor(id, address(d.token));
         vm.prank(agent);

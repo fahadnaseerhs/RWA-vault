@@ -28,6 +28,13 @@
     "sentence": "This valuation is 0 hours old; the limit is 90 seconds. This is the timestamp inside the signed envelope; editing the input file will not change it."
   },
   {
+    "kind": "AdmittedValuationStale",
+    "a": "1799827200",
+    "b": "86400",
+    "now": "1800000000",
+    "sentence": "the admitted valuation is not fresh (valuationTs 1799827200, window 24 hours). To refresh it: the custodian signs the next slip, then `m3:attest submit`, then `m3:attest admit`, then `m3:onboard` with the new slip (each with --broadcast)"
+  },
+  {
     "kind": "ValuationInFuture",
     "a": "1800000100",
     "b": "1800000000",

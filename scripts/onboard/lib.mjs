@@ -9,7 +9,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { setTimeout as sleep } from "node:timers/promises";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { keccak256, toHex } from "viem";
 import {
   ATTESTATION_ALGORITHM,
@@ -18,6 +19,7 @@ import {
   MalformedAttestationError,
   assetIdOf,
   attestationMessage,
+  custodianKeyProblem,
   metadataHash,
   parseFixtureAttestation,
 } from "@rwa-vault/types";
@@ -29,8 +31,27 @@ export const DEFAULT_ADDON = resolve(REPO_ROOT, "packages/pq-core/pq-core.node")
 export { assetIdOf, attestationMessage, metadataHash };
 export const ANVIL_CHAIN_ID = 31337;
 
-/** Exit codes: 1 bad input, 2 waiting for the owner multisig, 3 attestation rejected, 4 stage 2 stopped. */
-export const EXIT = { INPUT: 1, WAITING_FOR_OWNER: 2, ATTESTATION: 3, SCRIPT_FAILED: 4 };
+/**
+ * True when the module at `moduleUrl` is the file node was started with. Compares URLs built by
+ * node, because `file://${path}` is not a valid file URL for a Windows path.
+ */
+export function isMain(moduleUrl, entry = process.argv[1]) {
+  return entry !== undefined && moduleUrl === pathToFileURL(entry).href;
+}
+
+/**
+ * Exit codes: 1 bad input, 2 waiting for the owner multisig, 3 attestation rejected, 4 stage 2
+ * stopped, 5 waiting for the submitter, 6 the registry does not hold the verified attestation.
+ */
+export const EXIT = {
+  INPUT: 1,
+  WAITING_FOR_OWNER: 2,
+  ATTESTATION: 3,
+  SCRIPT_FAILED: 4,
+  WAITING_FOR_SUBMITTER: 5,
+  REGISTRY_MISMATCH: 6,
+  RPC_UNREACHABLE: 7,
+};
 
 export const BAD_SIGNATURE_SENTENCE = BAD_ATTESTATION_SIG_SENTENCE;
 
@@ -80,8 +101,11 @@ export function custodianKeyDir(contractsDir, chainId) {
   return resolve(contractsDir, "script/input");
 }
 
-/** Reads the custodian key from `dir` and checks it against `custodianKeyHash`. */
-export function readCustodianKey(dir) {
+/**
+ * Reads the custodian key from `dir` and checks it against `custodianKeyHash`. Off the practice
+ * chain the committed practice key is refused (AC-T5.3a-4).
+ */
+export function readCustodianKey(dir, chainId) {
   const pubPath = resolve(dir, "custodian.mldsa65.pub");
   const cfgPath = resolve(dir, "custodian.json");
   if (!existsSync(pubPath) || !existsSync(cfgPath)) {
@@ -93,6 +117,8 @@ export function readCustodianKey(dir) {
   }
   const pub = readFileSync(pubPath);
   const cfg = JSON.parse(readFileSync(cfgPath, "utf8"));
+  const problem = chainId === undefined ? undefined : custodianKeyProblem(cfg.note, chainId);
+  if (problem) throw new OnboardError("PracticeCustodianKey", EXIT.ATTESTATION, problem);
   const got = keccak256(pub);
   if (got.toLowerCase() !== String(cfg.custodianKeyHash).toLowerCase()) {
     throw new OnboardError(
@@ -187,14 +213,58 @@ export async function signFixtureAttestation({
   return { ...body, signature: Buffer.from(sig).toString("base64") };
 }
 
-/** Minimal JSON-RPC call, so stage 1 needs no node beyond the one it targets. */
+/** The RPC did not answer, or answered with something that is not JSON. Never holds the URL. */
+export class RpcTransportError extends Error {
+  /** @param {string} message @param {number} [status] HTTP status, when there was an answer */
+  constructor(message, status) {
+    super(message);
+    this.name = "RpcTransportError";
+    this.status = status;
+  }
+}
+
+/** Scheme and host of `url`; anything after them is replaced by "/…". */
+export function redactUrl(url) {
+  try {
+    const u = new URL(url);
+    const hidden = u.pathname !== "/" || u.search || u.hash || u.username || u.password;
+    return `${u.protocol}//${u.host}${hidden ? "/…" : ""}`;
+  } catch {
+    return "(not a valid URL)";
+  }
+}
+
+/** The connection was closed under the request, before any answer. */
+const CONNECTION_CLOSED = new Set(["ECONNRESET", "EPIPE", "UND_ERR_SOCKET"]);
+
+/**
+ * Minimal JSON-RPC call, so stage 1 needs no node beyond the one it targets. For reads only: when
+ * the connection is closed before an answer it asks once more, because a server drops an idle
+ * connection and `fetch` may not have noticed yet (it cannot while the slip-book lock is awaited).
+ */
 export async function rpc(url, method, params = []) {
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-  });
-  const body = await res.json();
+  const ask = () =>
+    fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+    });
+  let res;
+  try {
+    res = await ask().catch(async (e) => {
+      if (!CONNECTION_CLOSED.has(e.cause?.code)) throw e;
+      await sleep(50); // lets the other dead connections be noticed too
+      return ask();
+    });
+  } catch {
+    throw new RpcTransportError(`${method}: the RPC did not answer`);
+  }
+  let body;
+  try {
+    body = await res.json();
+  } catch {
+    throw new RpcTransportError(`${method}: the RPC did not answer with JSON`, res.status);
+  }
   if (body.error) throw new Error(`${method}: ${body.error.message}`);
   return body.result;
 }

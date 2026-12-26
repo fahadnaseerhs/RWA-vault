@@ -1,0 +1,81 @@
+/* Places things only. Colours and fonts come from @rwa-vault/ui (AC-UI-1). */
+.registry h1 {
+  margin: var(--q-3) 0 var(--q-2);
+}
+
+.lot {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+  gap: var(--q-3) var(--q-5);
+  align-items: center;
+  margin-bottom: var(--q-4);
+}
+
+.lot-facts,
+.lot-state {
+  display: grid;
+  gap: var(--q-1);
+}
+
+.lot-facts {
+  gap: var(--q-3);
+}
+
+.figures > div {
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--q-line);
+}
+
+.figures dt {
+  color: var(--q-text-second);
+}
+
+.figures dd {
+  font-size: var(--q-figure);
+  font-weight: 300;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.proof {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 var(--q-5);
+}
+
+.block {
+  margin-top: var(--q-5);
+}
+
+.block h2 {
+  margin-bottom: var(--q-2);
+}
+
+.lots li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1.4fr);
+  gap: 0.25rem var(--q-3);
+  padding: 0.875rem 0;
+  border-top: 1px solid var(--q-line);
+}
+
+.lots a[aria-current] {
+  text-decoration: none;
+}
+
+.unread {
+  display: grid;
+  gap: var(--q-3);
+  justify-items: start;
+  max-width: 46rem;
+  margin-top: var(--q-4);
+}
+
+@media (max-width: 60rem) {
+  .lot,
+  .proof,
+  .lots li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

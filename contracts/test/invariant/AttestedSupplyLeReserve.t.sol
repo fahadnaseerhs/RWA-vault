@@ -19,12 +19,14 @@ contract M3Handler is Test {
     CustodianAttestationSource internal src;
     bytes32 internal assetId;
     address internal agent;
+    address internal submitter;
     address internal owner_;
     address[2] internal holders;
     uint64 internal seq;
 
     uint256 public ghostMintsBeyondReserve;
     uint256 public ghostMintsWhileNotLiveOrStale;
+    /// @dev True while the last admitted reserve was below the supply at that moment.
     bool public ghostDownwardAttestation;
     uint256 public ghostSuccessfulMints;
 
@@ -34,6 +36,7 @@ contract M3Handler is Test {
         CustodianAttestationSource src_,
         bytes32 assetId_,
         address agent_,
+        address submitter_,
         address ownerAddr,
         address a,
         address b,
@@ -44,6 +47,7 @@ contract M3Handler is Test {
         src = src_;
         assetId = assetId_;
         agent = agent_;
+        submitter = submitter_;
         owner_ = ownerAddr;
         holders = [a, b];
         seq = seq_;
@@ -55,8 +59,12 @@ contract M3Handler is Test {
         return w != 0 && ts <= block.timestamp && block.timestamp - ts <= w;
     }
 
+    /// @dev Most mints fit the remaining reserve, so supply really grows; one in eight is unbounded.
     function mint(uint256 who, uint256 amount) external {
-        amount = bound(amount, 0, 2e24);
+        uint256 reserve = reg.reserveOf(assetId);
+        uint256 supply = tok.totalSupply();
+        uint256 room = reserve > supply ? reserve - supply : 0;
+        amount = bound(amount, 0, who % 16 < 2 ? 2e24 : room);
         bool liveAndFresh = reg.isLive(assetId) && _fresh();
         vm.prank(agent);
         try tok.mint(holders[who % 2], amount) {
@@ -86,14 +94,14 @@ contract M3Handler is Test {
         seq++;
         uint64 ts = uint64(block.timestamp - age);
         uint256 supplyBefore = tok.totalSupply();
-        vm.startPrank(agent);
+        vm.prank(submitter);
         src.submitAttestation(
             IReserveAttestationSource.ReserveAttestation(assetId, reserve, seq, ts), keccak256(abi.encode(seq))
         );
+        vm.prank(agent);
         try reg.admit(assetId, 0) {
-            if (reserve < supplyBefore) ghostDownwardAttestation = true;
+            ghostDownwardAttestation = reserve < supplyBefore; // a covering attestation clears it
         } catch {}
-        vm.stopPrank();
     }
 
     function freeze() external {
@@ -129,7 +137,8 @@ contract AttestedSupplyLeReserveTest is M3System {
         _onboardInvestor(bob, 586);
         _onboardAsset(1_000e18);
 
-        handler = new M3Handler(tok, assetRegistry, source, ASSET_ID, irAgent, govOwner, alice, bob, attSeq);
+        handler =
+            new M3Handler(tok, assetRegistry, source, ASSET_ID, irAgent, attSubmitter, govOwner, alice, bob, attSeq);
         targetContract(address(handler));
     }
 
@@ -145,5 +154,41 @@ contract AttestedSupplyLeReserveTest is M3System {
 
     function invariant_noMintWhileNotLiveOrStale() public view {
         assertEq(handler.ghostMintsWhileNotLiveOrStale(), 0);
+    }
+
+    /**
+     * @notice AC-T7.1-3: deterministic non-vacuity check proving the handler actually exercises
+     *         (1) a successful mint, (2) a refused mint while FROZEN, and (3) a refused mint
+     *         after a downward attestation below current supply.
+     */
+    function test_HandlerNonVacuity() public {
+        // 1. A valid mint succeeds and increments ghostSuccessfulMints.
+        handler.mint(0, 100e18);
+        assertEq(handler.ghostSuccessfulMints(), 1, "handler mint must succeed when LIVE, fresh, and backed");
+        assertEq(tok.totalSupply(), 100e18, "totalSupply must reflect the minted amount");
+        assertEq(handler.ghostMintsBeyondReserve(), 0);
+        assertEq(handler.ghostMintsWhileNotLiveOrStale(), 0);
+
+        // 2. Freezing blocks minting.
+        handler.freeze();
+        assertFalse(assetRegistry.isLive(ASSET_ID), "asset must be FROZEN after handler.freeze()");
+        handler.mint(0, 10e18);
+        assertEq(handler.ghostSuccessfulMints(), 1, "mint must be refused while FROZEN");
+        assertEq(handler.ghostMintsWhileNotLiveOrStale(), 0);
+
+        // 3. Unfreezing then attesting below supply sets under-reserve and blocks minting.
+        handler.unfreeze();
+        assertTrue(assetRegistry.isLive(ASSET_ID), "asset must be LIVE after handler.unfreeze()");
+        handler.submitAndAdmit(50e18, 0);
+        assertTrue(handler.ghostDownwardAttestation(), "downward attestation must be recorded");
+        handler.mint(0, 10e18);
+        assertEq(handler.ghostSuccessfulMints(), 1, "mint must be refused while under-reserve");
+        assertEq(handler.ghostMintsBeyondReserve(), 0);
+
+        // 4. An attestation that covers the supply again clears the flag, and minting resumes.
+        handler.submitAndAdmit(200e18, 0);
+        assertFalse(handler.ghostDownwardAttestation(), "a covering attestation must clear the flag");
+        handler.mint(0, 10e18);
+        assertEq(handler.ghostSuccessfulMints(), 2, "mint must succeed once the reserve covers it");
     }
 }

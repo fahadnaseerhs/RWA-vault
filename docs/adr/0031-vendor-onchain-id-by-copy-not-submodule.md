@@ -4,7 +4,7 @@
 - **Date:** 2026-11-12
 - **Deciders:** Fahad Naseer
 - **Answers:** M3-Q26 (Q23a, decided 2026-11-12, Option D)
-- **Supersedes:** the vendoring *mechanism* in ADR 0012. 0012's hybrid decision — vendor the ERC-734/735 identity
+- **Supersedes:** the vendoring _mechanism_ in ADR 0012. 0012's hybrid decision — vendor the ERC-734/735 identity
   plumbing, build the token, registries, compliance and AssetRegistry ourselves — **stands unchanged**; only its
   "as a Foundry submodule" wording is superseded.
 

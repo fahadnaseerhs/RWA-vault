@@ -199,7 +199,7 @@ From `apps/ops-console/src/index.ts`'s own header: *"Neither console can move fu
 
 This is the one sub-task with no code. It needs a procedure, or it will be "yeah Hassan ran it, seemed fine", which proves nothing.
 
-**Participant:** a teammate who wrote **none** of T6 — Hassan or Fawaz, whichever did not implement it. The author may be in the room but **may not speak**.
+**Participant (version 2; version 1 is a self-run, Q22):** a teammate who wrote **none** of T6 — Hassan or Fawaz, whichever did not implement it. The author may be in the room but **may not speak**.
 
 **Setup:** a fresh `git clone`, a clean `anvil`, and **only** [[How to Run Module 3]] as documentation. No Slack, no sitting next to the author.
 

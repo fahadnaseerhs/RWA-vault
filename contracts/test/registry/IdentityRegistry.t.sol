@@ -11,11 +11,40 @@ import {IdentityRegistryStorage} from "../../src/registry/IdentityRegistryStorag
 import {IdentityRegistry} from "../../src/registry/IdentityRegistry.sol";
 import {OwnerAgentRoles} from "../../src/access/OwnerAgentRoles.sol";
 import {KYC_TOPIC} from "../../src/registry/ClaimTopics.sol";
+import {MockClaimIssuer} from "../mocks/MockClaimIssuer.sol";
 
 /// @notice A contract whose every call reverts: stands in for a hostile identity or issuer.
 contract Reverter {
     fallback() external {
         revert("hostile");
+    }
+}
+
+/// @notice A contract returning data too short to decode as `getClaim`'s tuple.
+contract ShortReturn {
+    fallback() external {
+        assembly {
+            mstore(0, 1)
+            return(0, 32)
+        }
+    }
+}
+
+/// @notice An identity that returns the same claim whatever claim id it is asked for.
+contract FixedClaimIdentity {
+    uint256 internal topic;
+    address internal issuer;
+
+    function set(uint256 topic_, address issuer_) external {
+        (topic, issuer) = (topic_, issuer_);
+    }
+
+    function getClaim(bytes32)
+        external
+        view
+        returns (uint256, uint256, address, bytes memory, bytes memory, string memory)
+    {
+        return (topic, 1, issuer, "", "", "");
     }
 }
 
@@ -148,6 +177,40 @@ contract IdentityRegistryTest is IdentityFixtures {
         Reverter bad = new Reverter();
         vm.prank(govOwner);
         ir.setClaimTopicsRegistry(address(bad));
+        assertFalse(ir.isVerified(alice));
+    }
+
+    function test_IdentityWithoutCodeIsUnverifiedNotRevert() public {
+        vm.prank(irAgent);
+        ir.registerIdentity(alice, IIdentity(makeAddr("not-a-contract")), 586);
+        assertFalse(ir.isVerified(alice));
+    }
+
+    function test_MalformedIdentityIsUnverifiedNotRevert() public {
+        IIdentity bad = IIdentity(address(new ShortReturn()));
+        vm.prank(irAgent);
+        ir.registerIdentity(alice, bad, 586);
+        assertFalse(ir.isVerified(alice));
+    }
+
+    /// An identity that answers with another claim than the one asked for is not verified, even
+    /// when the issuer accepts everything.
+    function test_ClaimWithOtherTopicOrIssuerIsUnverified() public {
+        MockClaimIssuer anyClaim = new MockClaimIssuer();
+        uint256[] memory t = new uint256[](1);
+        t[0] = KYC;
+        vm.prank(govOwner);
+        issuers.addTrustedIssuer(IClaimIssuer(address(anyClaim)), t);
+
+        FixedClaimIdentity id = new FixedClaimIdentity();
+        vm.prank(irAgent);
+        ir.registerIdentity(alice, IIdentity(address(id)), 586);
+
+        id.set(KYC, address(anyClaim));
+        assertTrue(ir.isVerified(alice)); // control: the matching claim is accepted
+        id.set(KYC + 1, address(anyClaim));
+        assertFalse(ir.isVerified(alice));
+        id.set(KYC, stranger);
         assertFalse(ir.isVerified(alice));
     }
 

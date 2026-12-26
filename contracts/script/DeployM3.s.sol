@@ -2,6 +2,7 @@
 pragma solidity ^0.8.26;
 
 import {Script, console2} from "forge-std/Script.sol";
+import {VmSafe} from "forge-std/Vm.sol";
 import {IClaimIssuer} from "../src/vendor/onchain-id/interface/IClaimIssuer.sol";
 import {IIdentity} from "../src/vendor/onchain-id/interface/IIdentity.sol";
 import {KYC_TOPIC} from "../src/registry/ClaimTopics.sol";
@@ -28,8 +29,12 @@ import {Token} from "../src/tokens/Token.sol";
  *      and 12 of spec §2. Registering the asset and `setTokenFor` happen at onboarding
  *      (T6.1a, spec §3), so the token is deployed bound to no asset and its mints fail
  *      closed. When `M3_OWNER_PK` is absent (a multisig on a real chain), every contract is
- *      still deployed, the owner calls are printed as `to / data` for the multisig, and the
- *      unpause and wiring check are left for after the multisig has executed them.
+ *      still deployed, the owner calls are printed and written to
+ *      `deployments/<chainid>.owner-calls.json` for the multisig (`OwnerBatch.s.sol`), and
+ *      {finalize} does the unpause and the wiring check once they have been executed.
+ *      Owner, agent, attestation submitter and KYC issuer must be four different addresses
+ *      (ADR 0015, decision D3, Q25; T5.2 spec): one stolen key must not be able to both
+ *      invent a reserve and mint against it.
  *      `smoke()` (anvil only) onboards a FIXTURE lot end to end.
  */
 contract DeployM3 is Script {
@@ -42,6 +47,8 @@ contract DeployM3 is Script {
         uint256 ownerPk; // 0 when the owner is a multisig without a local key
         address agent;
         uint256 agentPk;
+        address submitter;
+        uint256 submitterPk; // only `smoke()` submits; 0 otherwise
         address kycIssuerKey;
         uint256 kycIssuerPk;
         string assetRef;
@@ -67,6 +74,8 @@ contract DeployM3 is Script {
     error OwnerMustBeContract(address owner);
     error KeyMismatch(string role, address expected, address fromKey);
     error WiringMismatch(string what);
+    error RolesNotDistinct(string roleA, string roleB, address account);
+    error InvalidSubmitter(address account);
     error SmokeIsLocalOnly();
     error ArtifactDeployFailed(string artifact);
 
@@ -84,16 +93,78 @@ contract DeployM3 is Script {
     /// @notice Deploys, wires, unpauses, self-checks and writes the deployment file.
     function run() external returns (Deployment memory d) {
         Config memory c = _config();
+        d = deploy(c);
+        if (_isDryRun()) return d;
+        _writeDeployment(d, c);
+        if (c.ownerPk == 0) vm.writeFile(_deploymentPath(".owner-calls.json"), ownerCallsJson());
+    }
+
+    /// @notice {run} without the environment and the files: deploys and wires `c`.
+    function deploy(Config memory c) public returns (Deployment memory d) {
+        checkRoles(c);
         d = _deploy(c);
         if (c.ownerPk == 0) {
             _printPendingOwnerCalls();
-            console2.log("Owner calls pending: unpause and wiring check run after the multisig executes them.");
+            console2.log("Owner calls pending. After the multisig executes them, run this script with --sig finalize()");
         } else {
-            vm.broadcast(c.agentPk);
-            d.token.unpause(); // step 12, last
-            verifyWiring(d, c);
+            complete(d, c); // step 12, last
         }
-        _writeDeployment(d, c);
+    }
+
+    /**
+     * @notice Finishes a multisig deployment: reads `deployments/<chainid>.json`, checks that the
+     *         owner calls were executed, unpauses the token as the agent and checks the wiring.
+     * @dev Safe to run again: with nothing left to do it only re-checks. Needs `M3_AGENT_PK`.
+     */
+    function finalize() external {
+        string memory json = vm.readFile(_deploymentPath(".json"));
+        Deployment memory d;
+        d.kycIssuer = vm.parseJsonAddress(json, ".kycIssuer");
+        d.claimTopicsRegistry = ClaimTopicsRegistry(vm.parseJsonAddress(json, ".claimTopicsRegistry"));
+        d.trustedIssuersRegistry = TrustedIssuersRegistry(vm.parseJsonAddress(json, ".trustedIssuersRegistry"));
+        d.identityRegistryStorage = IdentityRegistryStorage(vm.parseJsonAddress(json, ".identityRegistryStorage"));
+        d.identityRegistry = IdentityRegistry(vm.parseJsonAddress(json, ".identityRegistry"));
+        d.assetRegistry = AssetRegistry(vm.parseJsonAddress(json, ".assetRegistry"));
+        d.attestationSource = CustodianAttestationSource(vm.parseJsonAddress(json, ".attestationSource"));
+        d.compliance = ModularCompliance(vm.parseJsonAddress(json, ".compliance"));
+        d.assetLiveModule = AssetLiveModule(vm.parseJsonAddress(json, ".assetLiveModule"));
+        d.token = Token(vm.parseJsonAddress(json, ".token"));
+        Config memory c;
+        c.owner = vm.parseJsonAddress(json, ".owner");
+        c.agent = vm.parseJsonAddress(json, ".agent");
+        c.agentPk = vm.envUint("M3_AGENT_PK");
+        c.submitter = vm.parseJsonAddress(json, ".submitter");
+        c.valuationWindow = uint64(vm.parseJsonUint(json, ".valuationWindow"));
+        if (vm.addr(c.agentPk) != c.agent) revert KeyMismatch("agent", c.agent, vm.addr(c.agentPk));
+        complete(d, c);
+        console2.log("FINALIZED: wiring verified, token unpaused");
+    }
+
+    /// @notice Unpauses the token if every owner call has been executed, then runs {verifyWiring}.
+    function complete(Deployment memory d, Config memory c) public {
+        _verifyOwnerCalls(d, c);
+        if (d.token.paused()) {
+            vm.broadcast(c.agentPk);
+            d.token.unpause();
+        }
+        verifyWiring(d, c);
+    }
+
+    /// @notice Reverts unless the four roles are four different, non-zero-submitter addresses.
+    function checkRoles(Config memory c) public pure {
+        if (c.submitter == address(0)) revert InvalidSubmitter(c.submitter);
+        string[4] memory names = ["owner", "agent", "submitter", "kycIssuer"];
+        address[4] memory who = [c.owner, c.agent, c.submitter, c.kycIssuerKey];
+        for (uint256 i; i < 4; ++i) {
+            for (uint256 j = i + 1; j < 4; ++j) {
+                if (who[i] == who[j]) revert RolesNotDistinct(names[i], names[j], who[i]);
+            }
+        }
+    }
+
+    /// @notice The owner calls queued for the multisig by this run, in order.
+    function pendingOwnerCalls() external view returns (OwnerCall[] memory) {
+        return _pendingOwnerCalls;
     }
 
     /**
@@ -104,10 +175,8 @@ contract DeployM3 is Script {
         if (block.chainid != ANVIL_CHAIN_ID) revert SmokeIsLocalOnly();
         Config memory c = _config();
         if (c.ownerPk == 0) revert KeyMismatch("owner", c.owner, address(0));
-        d = _deploy(c);
-        vm.broadcast(c.agentPk);
-        d.token.unpause();
-        verifyWiring(d, c);
+        if (c.submitterPk == 0) revert KeyMismatch("submitter", c.submitter, address(0));
+        d = deploy(c);
 
         // FIXTURE lot (T6 spec §9.1): not real data.
         bytes32 assetId = keccak256(bytes(c.assetRef));
@@ -129,22 +198,30 @@ contract DeployM3 is Script {
         vm.broadcast(c.ownerPk);
         d.assetRegistry.setTokenFor(assetId, address(d.token));
 
-        vm.startBroadcast(c.agentPk);
+        vm.broadcast(c.submitterPk);
         d.attestationSource
             .submitAttestation(
                 IReserveAttestationSource.ReserveAttestation(assetId, reserve, 1, uint64(block.timestamp)),
                 keccak256("FIXTURE envelope")
             );
+        vm.startBroadcast(c.agentPk);
         d.assetRegistry.admit(assetId, reserve);
         d.token.mint(treasury, reserve);
         vm.stopBroadcast();
 
         console2.log("SMOKE OK: FIXTURE lot LIVE, supply", d.token.totalSupply());
+        if (_isDryRun()) return d;
         _writeDeployment(d, c);
     }
 
     /// @notice Reverts `WiringMismatch(what)` unless the deployment matches spec §4.
     function verifyWiring(Deployment memory d, Config memory c) public view {
+        _verifyOwnerCalls(d, c);
+        _check(!d.token.paused(), "token.paused");
+    }
+
+    /// @dev Everything in spec §4 except the pause, so {complete} can check it before unpausing.
+    function _verifyOwnerCalls(Deployment memory d, Config memory c) internal view {
         Token t = d.token;
         _check(address(t.identityRegistry()) == address(d.identityRegistry), "token.identityRegistry");
         _check(address(t.compliance()) == address(d.compliance), "token.compliance");
@@ -163,7 +240,12 @@ contract DeployM3 is Script {
         _check(t.isAgent(c.agent), "token.agent");
         _check(d.identityRegistry.isAgent(c.agent), "ir.agent");
         _check(d.identityRegistry.isAgent(address(t)), "ir.tokenAgent");
-        _check(d.attestationSource.isSubmitter(c.agent), "source.submitter");
+        // D3: the submitter submits and nothing else; the agent never submits.
+        _check(d.attestationSource.isSubmitter(c.submitter), "source.submitter");
+        _check(!d.attestationSource.isSubmitter(c.agent), "source.agentIsSubmitter");
+        _check(!d.assetRegistry.isAgent(c.submitter), "registry.submitterIsAgent");
+        _check(!t.isAgent(c.submitter), "token.submitterIsAgent");
+        _check(!d.identityRegistry.isAgent(c.submitter), "ir.submitterIsAgent");
         _check(d.claimTopicsRegistry.owner() == c.owner, "owner.topics");
         _check(d.trustedIssuersRegistry.owner() == c.owner, "owner.issuers");
         _check(d.identityRegistryStorage.owner() == c.owner, "owner.storage");
@@ -172,7 +254,6 @@ contract DeployM3 is Script {
         _check(d.attestationSource.owner() == c.owner, "owner.source");
         _check(d.compliance.owner() == c.owner, "owner.compliance");
         _check(t.owner() == c.owner, "owner.token");
-        _check(!t.paused(), "token.paused");
     }
 
     // ------------------------------------------------------------------
@@ -184,6 +265,8 @@ contract DeployM3 is Script {
         c.ownerPk = vm.envOr("M3_OWNER_PK", uint256(0));
         c.agent = vm.envAddress("M3_AGENT");
         c.agentPk = vm.envUint("M3_AGENT_PK");
+        c.submitter = vm.envAddress("M3_SUBMITTER");
+        c.submitterPk = vm.envOr("M3_SUBMITTER_PK", uint256(0));
         c.kycIssuerKey = vm.envAddress("M3_KYC_ISSUER_KEY");
         c.kycIssuerPk = vm.envUint("M3_KYC_ISSUER_PK");
         c.assetRef = vm.envString("M3_ASSET_REF");
@@ -194,6 +277,9 @@ contract DeployM3 is Script {
 
         if (c.ownerPk != 0 && vm.addr(c.ownerPk) != c.owner) revert KeyMismatch("owner", c.owner, vm.addr(c.ownerPk));
         if (vm.addr(c.agentPk) != c.agent) revert KeyMismatch("agent", c.agent, vm.addr(c.agentPk));
+        if (c.submitterPk != 0 && vm.addr(c.submitterPk) != c.submitter) {
+            revert KeyMismatch("submitter", c.submitter, vm.addr(c.submitterPk));
+        }
         if (vm.addr(c.kycIssuerPk) != c.kycIssuerKey) {
             revert KeyMismatch("kycIssuer", c.kycIssuerKey, vm.addr(c.kycIssuerPk));
         }
@@ -248,7 +334,9 @@ contract DeployM3 is Script {
         _ownerCall(c, address(d.identityRegistry), abi.encodeWithSignature("addAgent(address)", c.agent));
         _ownerCall(c, address(d.assetRegistry), abi.encodeCall(AssetRegistry.addAgent, (c.agent)));
         _ownerCall(c, address(d.assetRegistry), abi.encodeCall(AssetRegistry.setValuationWindow, (c.valuationWindow)));
-        _ownerCall(c, address(d.attestationSource), abi.encodeCall(CustodianAttestationSource.addSubmitter, (c.agent)));
+        _ownerCall(
+            c, address(d.attestationSource), abi.encodeCall(CustodianAttestationSource.addSubmitter, (c.submitter))
+        );
         _ownerCall(
             c,
             address(d.assetRegistry),
@@ -282,7 +370,34 @@ contract DeployM3 is Script {
         }
     }
 
-    /// @dev Deploys a vendored 0.8.17 artifact with CREATE so it is broadcast like any other deploy.
+    /// @notice `[{ "to", "value", "data" }]` in execution order, read by `OwnerBatch.s.sol`.
+    function ownerCallsJson() public view returns (string memory json) {
+        json = "[";
+        for (uint256 i; i < _pendingOwnerCalls.length; ++i) {
+            json = string.concat(
+                json,
+                i == 0 ? "" : ",",
+                '{"to":"',
+                vm.toString(_pendingOwnerCalls[i].to),
+                '","value":"0","data":"',
+                vm.toString(_pendingOwnerCalls[i].data),
+                '"}'
+            );
+        }
+        json = string.concat(json, "]");
+    }
+
+    /// @dev True under `forge script` without `--broadcast`: the files of the real deployment must
+    ///      then stay as they are. Virtual, like {_deploymentPath}, so a test can stand in for it.
+    function _isDryRun() internal view virtual returns (bool) {
+        return vm.isContext(VmSafe.ForgeContext.ScriptDryRun);
+    }
+
+    function _deploymentPath(string memory suffix) internal view virtual returns (string memory) {
+        return string.concat(vm.projectRoot(), "/deployments/", vm.toString(block.chainid), suffix);
+    }
+
+    /// @dev Deploys a vendored onchain-id artifact with CREATE so it is broadcast like any other deploy.
     function _deployArtifact(string memory artifact, bytes memory args, string memory label)
         internal
         returns (address addr)
@@ -298,11 +413,28 @@ contract DeployM3 is Script {
         if (!ok) revert WiringMismatch(what);
     }
 
+    /**
+     * @dev The network's own block number, from which `m3:custodian book --rebuild` searches the
+     *      logs (DBG-14). On Arbitrum `block.number` is the Ethereum block, so the RPC is asked;
+     *      without an RPC (tests) `block.number` is used.
+     */
+    function _networkBlock() internal returns (uint256 n) {
+        try vm.rpc("eth_blockNumber", "[]") returns (bytes memory quantity) {
+            for (uint256 i; i < quantity.length; ++i) {
+                n = (n << 8) | uint8(quantity[i]);
+            }
+        } catch {
+            n = block.number;
+        }
+    }
+
     function _writeDeployment(Deployment memory d, Config memory c) internal {
         string memory k = "m3";
         vm.serializeUint(k, "chainId", block.chainid);
+        vm.serializeUint(k, "deployBlock", _networkBlock());
         vm.serializeAddress(k, "owner", c.owner);
         vm.serializeAddress(k, "agent", c.agent);
+        vm.serializeAddress(k, "submitter", c.submitter);
         vm.serializeAddress(k, "kycIssuer", d.kycIssuer);
         vm.serializeAddress(k, "claimTopicsRegistry", address(d.claimTopicsRegistry));
         vm.serializeAddress(k, "trustedIssuersRegistry", address(d.trustedIssuersRegistry));
@@ -316,6 +448,6 @@ contract DeployM3 is Script {
         vm.serializeString(k, "assetRef", c.assetRef);
         vm.serializeUint(k, "valuationWindow", c.valuationWindow);
         string memory json = vm.serializeString(k, "gitCommit", vm.envOr("GIT_COMMIT", string("unknown")));
-        vm.writeJson(json, string.concat(vm.projectRoot(), "/deployments/", vm.toString(block.chainid), ".json"));
+        vm.writeJson(json, _deploymentPath(".json"));
     }
 }

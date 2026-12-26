@@ -8,3 +8,4 @@ export { custodianAttestationSourceAbi } from "./CustodianAttestationSource.js";
 export { modularComplianceAbi } from "./ModularCompliance.js";
 export { assetLiveModuleAbi } from "./AssetLiveModule.js";
 export { tokenAbi } from "./Token.js";
+export { identityAbi, identityBytecode } from "./Identity.js";

@@ -5,10 +5,21 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { PRACTICE_KEY_SENTENCE, assetRegistryAbi } from "@rwa-vault/types";
+import { decodeFunctionData, encodeFunctionResult, keccak256 } from "viem";
 import {
   GOLD_LOT_001,
   GOLD_LOT_001_METADATA_HASH,
@@ -16,8 +27,10 @@ import {
 import {
   BAD_SIGNATURE_SENTENCE,
   REPO_ROOT,
+  isMain,
   loadAddon,
   metadataHash,
+  readCustodianKey,
   signFixtureAttestation,
 } from "./lib.mjs";
 import { makeFixture } from "./make-fixture-attestation.mjs";
@@ -30,20 +43,30 @@ let server;
 let rpcUrl;
 let rpcMethods = [];
 let chainIdHex = "0x7a69"; // 31337
+/** What the fake registry answers, by view name. */
+let registry = {};
+/** When true, the server closes the connection on a registry read, as a node going down would. */
+let registryDown = false;
 
 before(async () => {
   server = createServer((req, res) => {
     let body = "";
     req.on("data", (c) => (body += c));
     req.on("end", () => {
-      const { id, method } = JSON.parse(body);
+      const { id, method, params } = JSON.parse(body);
       rpcMethods.push(method);
+      if (registryDown && method === "eth_call") return req.socket.destroy();
       res.setHeader("content-type", "application/json");
       res.end(
         JSON.stringify({
           jsonrpc: "2.0",
           id,
-          result: method === "eth_chainId" ? chainIdHex : null,
+          result:
+            method === "eth_chainId"
+              ? chainIdHex
+              : method === "eth_call"
+                ? callRegistry(params[0].data)
+                : null,
         }),
       );
     });
@@ -52,6 +75,27 @@ before(async () => {
   rpcUrl = `http://127.0.0.1:${server.address().port}`;
 });
 after(() => server.close());
+
+function callRegistry(data) {
+  const { functionName } = decodeFunctionData({ abi: assetRegistryAbi, data });
+  return encodeFunctionResult({
+    abi: assetRegistryAbi,
+    functionName,
+    result: registry[functionName],
+  });
+}
+
+/** Makes the fake registry hold what the workspace's envelope says, with `over` on top. */
+function admitted(ws, over = {}) {
+  const att = JSON.parse(readFileSync(ws.attPath, "utf8"));
+  registry = {
+    stateOf: 2,
+    lastSequenceOf: BigInt(att.seq),
+    reserveOf: BigInt(att.reserve),
+    valuationTsOf: BigInt(att.valuationTs),
+    ...over,
+  };
+}
 
 /** A temp contracts/ dir with a fixture custodian key and a valid seq-1 envelope. */
 async function workspace(slug = "gold-lot-002") {
@@ -70,12 +114,22 @@ async function workspace(slug = "gold-lot-002") {
   const forge = resolve(dir, "fake-forge.mjs");
   writeFileSync(
     forge,
-    `#!/usr/bin/env node\nimport { writeFileSync } from "node:fs";\n` +
+    `#!/usr/bin/env node\nimport { mkdirSync, writeFileSync } from "node:fs";\nimport { resolve } from "node:path";\n` +
       `writeFileSync(${JSON.stringify(resolve(dir, "forge-call.json"))}, JSON.stringify({ argv: process.argv.slice(2), input: process.env.ONBOARD_INPUT, verified: process.env.ONBOARD_VERIFIED }));\n` +
+      `if (process.env.FAKE_FORGE_BROADCAST_JSON) {\n` +
+      `  const out = resolve(${JSON.stringify(dir)}, "broadcast/OnboardAsset.s.sol/31337");\n` +
+      `  mkdirSync(out, { recursive: true });\n` +
+      `  writeFileSync(resolve(out, "run-latest.json"), process.env.FAKE_FORGE_BROADCAST_JSON);\n` +
+      `}\n` +
       `if (process.env.FAKE_FORGE_STATUS) console.log("ONBOARD_STATUS=" + process.env.FAKE_FORGE_STATUS);\n` +
       `else console.error("Error: script failed: ProviderNotVerified(0x00)");\n`,
   );
   chmodSync(forge, 0o755);
+  mkdirSync(resolve(dir, "deployments"));
+  writeFileSync(
+    resolve(dir, "deployments/31337.json"),
+    JSON.stringify({ assetRegistry: "0xbCF26943C0197d2eE0E5D05c716Be60cc2761508" }),
+  );
   const input = {
     ...GOLD_LOT_001,
     assetId: slug,
@@ -88,7 +142,7 @@ async function workspace(slug = "gold-lot-002") {
 }
 
 /** @param forgeStatus the ONBOARD_STATUS the stand-in forge prints; null = the script reverted */
-function onboard(ws, extraArgs = [], forgeStatus = "MINTED") {
+function onboard(ws, extraArgs = [], forgeStatus = "MINTED", extraEnv = {}) {
   return new Promise((r) => {
     execFile(
       process.execPath,
@@ -100,6 +154,7 @@ function onboard(ws, extraArgs = [], forgeStatus = "MINTED") {
           M3_RPC_URL: rpcUrl,
           ONBOARD_FORGE_BIN: ws.forge,
           FAKE_FORGE_STATUS: forgeStatus ?? "",
+          ...extraEnv,
         },
       },
       (err, stdout, stderr) => r({ code: err ? err.code : 0, stdout, stderr }),
@@ -165,6 +220,31 @@ test("test_RejectsEnvelopeForOtherChain", async () => {
   }
 });
 
+// AC-T5.3a-4: the practice key is committed, so off the practice chain it must never be trusted.
+test("test_PracticeCustodianKeyIsRefusedOffThePracticeChain", async () => {
+  const dir = mkdtempSync(resolve(tmpdir(), "qora-practice-key-"));
+  try {
+    const { publicKey } = await addon.keygen("ml-dsa-65");
+    writeFileSync(resolve(dir, "custodian.mldsa65.pub"), publicKey);
+    const save = (note) =>
+      writeFileSync(
+        resolve(dir, "custodian.json"),
+        JSON.stringify({ custodianKeyHash: keccak256(publicKey), note }),
+      );
+    save("DEVNET FIXTURE custodian key");
+    assert.equal(readCustodianKey(dir, 31337).length, publicKey.length);
+    assert.throws(() => readCustodianKey(dir, 421614), {
+      code: "PracticeCustodianKey",
+      exitCode: 3,
+      message: `PracticeCustodianKey: ${PRACTICE_KEY_SENTENCE}`,
+    });
+    save("simulated custodian");
+    assert.equal(readCustodianKey(dir, 421614).length, publicKey.length);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
+
 test("test_RejectsEnvelopeForOtherAsset", async () => {
   const ws = await workspace();
   const input = JSON.parse(readFileSync(ws.inputPath, "utf8"));
@@ -221,8 +301,10 @@ test("test_DryRunSendsNothing", async () => {
 
 test("test_BroadcastIsPassedThrough", async () => {
   const ws = await workspace();
+  admitted(ws);
   const r = await onboard(ws, ["--broadcast"]);
   assert.equal(r.code, 0, r.stderr);
+  assert.match(r.stdout, /registry check: the admitted record is/);
   const call = JSON.parse(readFileSync(resolve(ws.dir, "forge-call.json"), "utf8"));
   assert.ok(call.argv.includes("--broadcast"));
   rmSync(ws.dir, { recursive: true });
@@ -242,6 +324,54 @@ test("test_WaitingForOwnerExitsTwo", async () => {
   const r = await onboard(ws, ["--broadcast"], "WAITING_FOR_OWNER");
   assert.equal(r.code, 2);
   rmSync(ws.dir, { recursive: true });
+});
+
+test("test_WaitingForSubmitterExitsFive", async () => {
+  const ws = await workspace();
+  const r = await onboard(ws, ["--broadcast"], "WAITING_FOR_SUBMITTER");
+  assert.equal(r.code, 5);
+  assert.match(r.stdout, /Waiting for the submitter/);
+  rmSync(ws.dir, { recursive: true });
+});
+
+test("test_SubmitRunsOnlyTheSubmitEntryPoint", async () => {
+  const ws = await workspace();
+  const r = await onboard(ws, ["--submit", "--broadcast"], "SUBMITTED");
+  assert.equal(r.code, 0, r.stderr);
+  const { argv } = JSON.parse(readFileSync(resolve(ws.dir, "forge-call.json"), "utf8"));
+  assert.equal(argv[argv.indexOf("--sig") + 1], "submit()");
+  rmSync(ws.dir, { recursive: true });
+});
+
+test("test_UnknownFlagIsRefused", async () => {
+  const ws = await workspace();
+  const r = await onboard(ws, ["--brodcast"]);
+  assert.equal(r.code, 1);
+  assert.match(r.stderr, /usage:/);
+  rmSync(ws.dir, { recursive: true });
+});
+
+test("test_RegistryMismatchExitsSix", async () => {
+  // AC-T5.2-5: the submitter replaced the record between the script's check and the block.
+  const ws = await workspace();
+  for (const [view, field] of [
+    ["lastSequenceOf", "seq"],
+    ["reserveOf", "reserve"],
+    ["valuationTsOf", "valuationTs"],
+  ]) {
+    admitted(ws, { [view]: 12345n });
+    const r = await onboard(ws, ["--broadcast"]);
+    assert.equal(r.code, 6, r.stderr);
+    assert.ok(r.stderr.includes(`AttestationMismatch(${field})`), r.stderr);
+  }
+  rmSync(ws.dir, { recursive: true });
+});
+
+test("test_MainGuardMatchesNodeUrls", () => {
+  // On Windows `file://${path}` never equals import.meta.url, so the commands did nothing.
+  assert.ok(isMain(pathToFileURL(RUN).href, RUN));
+  assert.ok(!isMain(pathToFileURL(RUN).href, resolve(REPO_ROOT, "scripts/onboard/lib.mjs")));
+  assert.ok(!isMain(pathToFileURL(RUN).href, undefined));
 });
 
 test("test_NoKeyMaterialCommitted", () => {
@@ -276,7 +406,7 @@ test("test_FixtureKeyIsDevnetOnly", async () => {
   try {
     const r = await onboard(ws);
     assert.equal(r.code, 3);
-    assert.match(r.stderr, /CustodianKeyMissing: no custodian key at .*script\/input/);
+    assert.match(r.stderr, /CustodianKeyMissing: no custodian key at .*script[\\/]input/);
   } finally {
     chainIdHex = "0x7a69";
     rmSync(ws.dir, { recursive: true });
@@ -286,7 +416,7 @@ test("test_FixtureKeyIsDevnetOnly", async () => {
 test("test_FixtureGeneratorLeavesTrackedFilesAlone", async () => {
   const ws = await workspace();
   assert.ok(!existsSync(resolve(ws.dir, "script/input")), "nothing written outside .onboard/");
-  assert.match(ws.attPath, /\/\.onboard\/gold-lot-002\.seq1\.att\.json$/);
+  assert.match(ws.attPath, /[\\/]\.onboard[\\/]gold-lot-002\.seq1\.att\.json$/);
   rmSync(ws.dir, { recursive: true });
 });
 
@@ -298,4 +428,134 @@ test("test_ScriptUsesSharedRecipesAndSentences", async () => {
   assert.equal(lib.metadataHash, types.metadataHash);
   assert.equal(lib.attestationMessage, types.attestationMessage);
   assert.equal(lib.assetIdOf, types.assetIdOf);
+});
+
+test("test_PartialBroadcastFailureListsReceiptsAndDoesNotSayNothingWasSent", async () => {
+  const ws = await workspace();
+  admitted(ws, { stateOf: 1 }); // PENDING
+  const h1 = "0x" + "11".repeat(32);
+  const h2 = "0x" + "22".repeat(32);
+  const broadcastJson = JSON.stringify({
+    transactions: [
+      { hash: h1, function: "register(bytes32,bytes32,string)" },
+      { hash: h2, function: "setTokenFor(bytes32,address)" },
+      { hash: "0x" + "33".repeat(32), function: "submitAttestation(...)" },
+    ],
+    receipts: [{ transactionHash: h1 }, { transactionHash: h2 }],
+  });
+  const r = await onboard(ws, ["--broadcast"], null, {
+    FAKE_FORGE_BROADCAST_JSON: broadcastJson,
+  });
+  assert.equal(r.code, 4);
+  assert.match(r.stdout, new RegExp(h1));
+  assert.match(r.stdout, new RegExp(h2));
+  // The third has a hash but no receipt: sent, and it may still be mined.
+  assert.match(r.stdout, new RegExp("0x" + "33".repeat(32) + ".*sent, not confirmed"));
+  assert.doesNotMatch(r.stdout, new RegExp(h1 + ".*not confirmed"));
+  assert.match(r.stderr, /Stopped part-way; re-run to continue/);
+  assert.doesNotMatch(r.stderr, /Nothing was sent/);
+  rmSync(ws.dir, { recursive: true });
+});
+
+test("test_SentButUnminedTransactionIsNotReportedAsNothingSent", async () => {
+  // DBG-04, last case: mining is off, so forge has a hash and no receipt when it gives up.
+  const ws = await workspace();
+  admitted(ws, { stateOf: 0 });
+  const h1 = "0x" + "44".repeat(32);
+  const unsent = { hash: null, function: "setTokenFor(bytes32,address)" };
+  const register = { hash: h1, function: "register(bytes32,bytes32,string)" };
+  let r = await onboard(ws, ["--broadcast"], null, {
+    FAKE_FORGE_BROADCAST_JSON: JSON.stringify({ transactions: [register, unsent], receipts: [] }),
+  });
+  assert.equal(r.code, 4);
+  assert.doesNotMatch(r.stderr, /Nothing was sent/);
+  assert.match(r.stdout, new RegExp(`${h1}.*sent, not confirmed`));
+  assert.doesNotMatch(r.stdout, /setTokenFor/);
+  assert.match(r.stderr, /Wait until the unconfirmed/);
+
+  // No hash at all: nothing left this machine. A dry run says so too.
+  r = await onboard(ws, ["--broadcast"], null, {
+    FAKE_FORGE_BROADCAST_JSON: JSON.stringify({ transactions: [unsent], receipts: [] }),
+  });
+  assert.match(r.stderr, /Nothing was sent/);
+  r = await onboard(ws, [], null);
+  assert.equal(r.code, 4);
+  assert.match(r.stderr, /Nothing was sent/);
+  rmSync(ws.dir, { recursive: true });
+});
+
+test("test_PartialBroadcastFailureChecksRegistryWhenLive", async () => {
+  const ws = await workspace();
+  const h1 = "0x" + "aa".repeat(32);
+  const broadcastJson = JSON.stringify({
+    transactions: [{ hash: h1, function: "admit(bytes32,uint256)" }],
+    receipts: [{ transactionHash: h1 }],
+  });
+
+  // LIVE with wrong reserve -> exits 6 (AttestationMismatch)
+  admitted(ws, { stateOf: 2, reserveOf: 12345n });
+  let r = await onboard(ws, ["--broadcast"], null, {
+    FAKE_FORGE_BROADCAST_JSON: broadcastJson,
+  });
+  assert.equal(r.code, 6, r.stderr);
+  assert.match(r.stderr, /AttestationMismatch\(reserve\)/);
+  assert.match(r.stderr, /Stopped part-way; re-run to continue/);
+
+  // LIVE with matching record -> runs checkRegistry and exits 4
+  admitted(ws, { stateOf: 2 });
+  r = await onboard(ws, ["--broadcast"], null, {
+    FAKE_FORGE_BROADCAST_JSON: broadcastJson,
+  });
+  assert.equal(r.code, 4);
+  assert.match(r.stdout, /registry check: the admitted record is/);
+  rmSync(ws.dir, { recursive: true });
+});
+
+test("test_UnreachableRpcIsNamedAndSendsNothing", async () => {
+  // DBG-16. Port 9 is refused; the key stands for one a real RPC URL would carry.
+  const ws = await workspace();
+  const r = await onboard(ws, ["--broadcast"], "MINTED", {
+    M3_RPC_URL: "http://127.0.0.1:9/v2/SECRETKEY",
+  });
+  assert.equal(r.code, 7, r.stderr);
+  assert.match(r.stderr, /^RpcUnreachable: the RPC at http:\/\/127\.0\.0\.1:9\/… did not answer/);
+  assert.match(r.stderr, /Nothing was sent/);
+  assert.doesNotMatch(r.stdout + r.stderr, /SECRETKEY|\n\s+at /);
+  assert.equal(existsSync(resolve(ws.dir, "forge-call.json")), false);
+  rmSync(ws.dir, { recursive: true });
+});
+
+test("test_RpcLostAfterSendingDoesNotSayNothingWasSent", async () => {
+  const ws = await workspace();
+  admitted(ws);
+  const h1 = "0x" + "55".repeat(32);
+  const sent = {
+    FAKE_FORGE_BROADCAST_JSON: JSON.stringify({
+      transactions: [{ hash: h1, function: "admit(bytes32,uint256)" }],
+      receipts: [{ transactionHash: h1 }],
+    }),
+  };
+  registryDown = true;
+  try {
+    // Once after a finished run, once after forge stopped part-way.
+    for (const status of ["MINTED", null]) {
+      const r = await onboard(ws, ["--broadcast"], status, sent);
+      assert.equal(r.code, 7, r.stderr);
+      assert.match(r.stdout, new RegExp(h1));
+      assert.match(r.stderr, /RpcUnreachable: .*were sent, but the registry was not checked/);
+      assert.doesNotMatch(r.stderr, /Nothing was sent|\n\s+at /);
+    }
+  } finally {
+    registryDown = false;
+  }
+  rmSync(ws.dir, { recursive: true });
+});
+
+test("test_DryRunWaitingForOwnerDoesNotPointToOwnerCallsFile", async () => {
+  const ws = await workspace();
+  const r = await onboard(ws, [], "WAITING_FOR_OWNER");
+  assert.equal(r.code, 2);
+  assert.doesNotMatch(r.stdout, /The call to sign is in/);
+  assert.match(r.stdout, /owner-calls\.json was not written/);
+  rmSync(ws.dir, { recursive: true });
 });

@@ -7,7 +7,14 @@ export const claimTopicsRegistryAbi = [
   },
   {
     type: "function",
-    name: "MAX_TOPICS",
+    name: "KYC_TOPIC",
+    inputs: [],
+    outputs: [{ name: "", type: "uint256", internalType: "uint256" }],
+    stateMutability: "view",
+  },
+  {
+    type: "function",
+    name: "MAX_CLAIM_TOPICS",
     inputs: [],
     outputs: [{ name: "", type: "uint256", internalType: "uint256" }],
     stateMutability: "view",
@@ -15,7 +22,7 @@ export const claimTopicsRegistryAbi = [
   {
     type: "function",
     name: "addClaimTopic",
-    inputs: [{ name: "claimTopic", type: "uint256", internalType: "uint256" }],
+    inputs: [{ name: "_claimTopic", type: "uint256", internalType: "uint256" }],
     outputs: [],
     stateMutability: "nonpayable",
   },
@@ -36,7 +43,7 @@ export const claimTopicsRegistryAbi = [
   {
     type: "function",
     name: "removeClaimTopic",
-    inputs: [{ name: "claimTopic", type: "uint256", internalType: "uint256" }],
+    inputs: [{ name: "_claimTopic", type: "uint256", internalType: "uint256" }],
     outputs: [],
     stateMutability: "nonpayable",
   },
@@ -64,8 +71,19 @@ export const claimTopicsRegistryAbi = [
   },
   {
     type: "error",
+    name: "InvalidOwner",
+    inputs: [{ name: "owner", type: "address", internalType: "address" }],
+  },
+  { type: "error", name: "KycTopicIsPermanent", inputs: [] },
+  {
+    type: "error",
     name: "NotOwner",
     inputs: [{ name: "caller", type: "address", internalType: "address" }],
   },
-  { type: "error", name: "TooManyClaimTopics", inputs: [] },
+  {
+    type: "error",
+    name: "TooManyClaimTopics",
+    inputs: [{ name: "max", type: "uint256", internalType: "uint256" }],
+  },
+  { type: "error", name: "TopicSetCannotBeEmpty", inputs: [] },
 ] as const;

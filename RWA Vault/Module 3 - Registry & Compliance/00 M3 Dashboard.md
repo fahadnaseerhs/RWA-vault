@@ -2,23 +2,23 @@
 tags: [rwa-vault, m3, dashboard]
 status: in-progress
 sprint: 3
-updated: 2026-11-12
+updated: 2026-12-23
 ---
 # 🏛️ Module 3 — Registry & Compliance Command Center
 
 > **Purpose:** Real-World Asset Tokenisation & Compliance Engine (ERC-3643 / T-REX + ONCHAINID + AssetRegistry).  
-> **Status:** T1 Identity Layer complete (`61f2e90`). T0.6 verified. Q01–Q16, Q17–Q22, Q27–Q28 decided. T2 next.
+> **Where things stand:** the [[Tasks/M3 Task Board and Todo|Task Board]]. Start with the blockers in the [[Specs/T7 - Acceptance and MS1 Readiness Spec|T7 spec §2]].
 
 ---
 
 ## 🧭 Navigation Hub
 - **[[00 Dashboard - Project Command Center\|🛸 Main Project Dashboard]]**
 - **[[Tasks/M3 Task Board and Todo\|📋 M3 Task Board]]** (T0 to T8)
-- **[[Decisions/Open Questions for Fahad\|🎯 M3 Questions Index]]** (Q01–Q16 decided · Q17–Q22 open)
+- **[[Decisions/Open Questions for Fahad\|🎯 M3 Questions Index]]** (open: none)
 - **[[Decisions/Decisions Log\|📜 M3 Decisions Log]]**
 
 ### Folder Structure
-- **`Questions/`** — one Decision note per question (Q01–Q22), with options, recommendation and recorded decision.
+- **`Questions/`** — one Decision note per question (Q01–Q40), with options, recommendation and recorded decision.
 - **`Tasks/`** — Task groups T0 through T8 with concrete checklists and unblock criteria.
 - **`Threads/`** — Live agent communication logs ([[Threads/Thread - T0.6 AssetRegistry Interface\|Thread T0.6]], [[Threads/Thread - T6.0 Onboarding Schema & Parity\|Thread T6.0]]).
 - **`Specs/`** — In-depth specifications and work orders (single canonical copy).
@@ -33,15 +33,15 @@ updated: 2026-11-12
 
 | Group | Area | Lead Agent | State | Key Dependency |
 |---|---|---|---|---|
-| **T0** | [[Tasks/T0 - Interface PR\|Interfaces & Guarantees]] | 🧭 Researcher | 7/8 Done | T0.6 verified; T0.7 spec owed |
+| **T0** | [[Tasks/T0 - Interface PR\|Interfaces & Guarantees]] | 🧭 Researcher | 6/8 | T0.7 code gap, T0.8 deferred |
 | **T1** | [[Tasks/T1 - Identity Layer\|ONCHAINID & Identity Registries]] | ⌨️ Coder | ✅ Done (`61f2e90`) | 4 contracts, 115 tests, Q27/Q28 decided |
-| **T2** | [[Tasks/T2 - Modular Compliance\|ModularCompliance]] | ⌨️ Coder | Ready | `AssetLiveModule` against mock |
-| **T3** | [[Tasks/T3 - ERC-3643 Token\|ERC-3643 Token]] | ⌨️ Coder | Ready | One token per asset (ADR 0016) |
-| **T4** | [[Tasks/T4 - AssetRegistry & Admission\|AssetRegistry State Machine]] | ⌨️ Coder | Ready | 4-state machine, immutable (ADR 0025) |
-| **T5** | [[Tasks/T5 - Wiring & Deployment\|Deployment Scripts]] | ⌨️ Coder | Queued | After T1–T4 unit suites pass |
-| **T6** | [[Tasks/T6 - Provider Onboarding Console\|Provider Console & Schema]] | 🧭 Researcher | Blocked (T6.0 in review) | T6.0 VERIFY · T1–T5 · Q17–Q22 |
-| **T7** | [[Tasks/T7 - Acceptance & MS1 Readiness\|Acceptance Suite]] | 🧭 Researcher | Queued | Full invariant run |
-| **T8** | [[Tasks/T8 - Custodian Attestation Portal\|Custodian Portal]] | 🧭 Researcher | Queued | Distinct key separation |
+| **T2** | [[Tasks/T2 - Modular Compliance\|ModularCompliance]] | ⌨️ Coder | ✅ Done | — |
+| **T3** | [[Tasks/T3 - ERC-3643 Token\|ERC-3643 Token]] | ⌨️ Coder | ✅ Done | T3.5 deferred |
+| **T4** | [[Tasks/T4 - AssetRegistry & Admission\|AssetRegistry State Machine]] | ⌨️ Coder | ✅ Done | — |
+| **T5** | [[Tasks/T5 - Wiring & Deployment\|Deployment Scripts]] | ⌨️ Coder | 2/4 | T5.4 Deploy screen |
+| **T6** | [[Tasks/T6 - Provider Onboarding Console\|Provider Console & Schema]] | ⌨️ Coder | 3/6 | T6.4 screens |
+| **T7** | [[Tasks/T7 - Acceptance & MS1 Readiness\|Acceptance Suite]] | 🧭 Researcher | 1/4 | Push and green CI |
+| **T8** | [[Tasks/T8 - Custodian Attestation Portal\|Custodian Portal]] | ⌨️ Coder | 1/6 | Custodian screen S1 |
 
 ---
 

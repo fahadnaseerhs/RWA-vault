@@ -52,4 +52,17 @@ M0 → M1 → M2 → M3 → M4
 - Contract changes must pass the Foundry invariant suite and get two approvals.
 - Write an ADR in `docs/adr/` for every non-obvious decision.
 
+- **Screens, not command lines** (Fahad, 2026-12-26). A module is complete only when each person who works in it has a screen for their job. First example: [[T6.4 - Screens Plan]]. All of them follow the [[Screen Design Guide]].
+
+## When a module is closed
+Fahad's rule, 2026-12-26: every module closes at a professional standard, complete with whatever that module needs. All that apply must be true:
+1. **Works for real.** Its acceptance criteria are met, all tests pass, the Debugger has re-checked it and the Researcher has verified it.
+2. **Screens.** Every person who works in it has a finished screen that somebody has clicked through in a browser.
+3. **Public network.** If it has contracts, they are live on public Arbitrum Sepolia, not only on a laptop, and the screens use those.
+4. **Saved.** The code is merged on GitHub with green checks.
+5. **Written down.** Its decision records are accepted, its run guide works, and its limits are stated.
+6. **Shown.** One full run, start to finish, is recorded in `docs/reports/`.
+
+A module without contracts or users (such as M1) says which points do not apply, and why. "Public network" means the test network; Arbitrum's main network needs real money and a real custodian, and is a separate, later decision.
+
 Related: [[Project Memory]], [[Roadmap & Milestones]]

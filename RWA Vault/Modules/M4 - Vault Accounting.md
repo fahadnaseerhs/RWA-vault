@@ -15,5 +15,7 @@ status: not-started
 - [ ] Inflation (donation) attack hardening per Model 1, making the attack cost ~10⁶ × the target deposit
 - [ ] Foundry property fuzzing: 10⁶ deposit–donate–deposit–withdraw–redeposit sequences
 - [ ] Halmos symbolic proof of the share arithmetic
+- [ ] The vault contract itself is a verified holder: ONCHAINID, KYC claim, registry entry ([[Specs/T0.8 - Consumer Sign-off Review|T0.8 review]] G1)
+- [ ] Decide whether vault shares check `isVerified` on transfer; plain ERC-20 shares would bypass KYC (same review, G2)
 
 Prev: [[M3 - Registry & Compliance]] · Next: [[M5 - Oracle & Proof-of-Reserve]] · Up: [[All Modules]]

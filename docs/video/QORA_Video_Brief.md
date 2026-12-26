@@ -1,6 +1,6 @@
 # QORA — Project Overview & Product-Launch Video Brief
 
-> **For the AI assistant reading this (Claude, Gemini, etc.):** this file is the single source of truth about the QORA project for making a product-launch / explainer video. Use only the facts here. Do not invent features, partners, prices, users, or results. Where a claim is marked *planned* or *sandbox*, keep it that way in the video.
+> **For the AI assistant reading this (Claude, Gemini, etc.):** this file is the single source of truth about the QORA project for making a product-launch / explainer video. Use only the facts here. Do not invent features, partners, prices, users, or results. Where a claim is marked _planned_ or _sandbox_, keep it that way in the video.
 
 ---
 
@@ -8,8 +8,9 @@
 
 **QORA lets anyone own a fraction of real assets — gold, treasury bills, Sukuk, property — from just PKR 1,000, borrow against them without selling, and trust that ownership for decades, because every action is secured with post-quantum cryptography.**
 
-Full name: *QORA — Post-Quantum Secured Programmable Wealth Platform for Tokenized Real-World Assets.*
+Full name: _QORA — Post-Quantum Secured Programmable Wealth Platform for Tokenized Real-World Assets._
 Short tagline options:
+
 - "Own the real. Secure it for the quantum era."
 - "Real assets. From PKR 1,000. Safe for decades."
 - "Invest, borrow, lend — quantum-safe."
@@ -27,11 +28,11 @@ Short tagline options:
 
 ## 3. The problem it solves (the "why now")
 
-| Problem | In one line |
-| --- | --- |
-| **Quantum threat to ownership records** | Every tokenized-asset platform today signs with ECDSA, which quantum computers will break. Asset records must last 30+ years, so records signed today could be forged later. |
-| **Small investors are shut out** | Tokenized asset products are built for institutions (e.g. BlackRock's fund needs a **$5 million** minimum). |
-| **Borrowing is unsafe for small borrowers** | A brief price dip can trigger instant liquidation; liquidators take more than needed; price feeds can be manipulated. |
+| Problem                                     | In one line                                                                                                                                                                  |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Quantum threat to ownership records**     | Every tokenized-asset platform today signs with ECDSA, which quantum computers will break. Asset records must last 30+ years, so records signed today could be forged later. |
+| **Small investors are shut out**            | Tokenized asset products are built for institutions (e.g. BlackRock's fund needs a **$5 million** minimum).                                                                  |
+| **Borrowing is unsafe for small borrowers** | A brief price dip can trigger instant liquidation; liquidators take more than needed; price feeds can be manipulated.                                                        |
 
 ---
 
@@ -50,6 +51,7 @@ Short tagline options:
 ## 5. How it works (simple version for visuals)
 
 **The core trick: sign off-chain, anchor on-chain.**
+
 1. **Sign** — the user's phone signs each action with a quantum-safe key (Falcon-512). The key never leaves the phone.
 2. **Verify** — QORA's servers check the signature (7 safety checks).
 3. **Execute** — the smart contract carries out the action and re-checks its own rules.
@@ -60,6 +62,7 @@ Short tagline options:
 **Why it matters:** checking a quantum-safe signature directly on Ethereum costs about **1,300×** more than today's signatures. QORA's batching makes quantum safety **cheaper than today's method** once a batch has about **15 actions per minute**.
 
 **Protections for small borrowers:**
+
 - A brief price dip gets a **6-hour grace period** (a reserve buffer) instead of instant liquidation.
 - If liquidation is needed, only **half** the loan is closed, with a small penalty that **shrinks from 5% to 3%**.
 - Prices come from **5 independent sources**, using the median and a 30-minute average gate, so one fake price can't move the system.
@@ -118,18 +121,18 @@ Short tagline options:
 
 ## 11. Suggested 75-second launch video storyboard
 
-| Time | Scene | Visual | Voice-over (draft) |
-| --- | --- | --- | --- |
-| 0–6s | Hook | A gold bar on black, slow light sweep | "For centuries, real wealth meant gold, land, and bonds — out of reach for most people." |
-| 6–14s | Tokenization | The bar splits into gold and silver tokens | "QORA turns real assets into small digital units — so anyone can own a piece, from just PKR 1,000." |
-| 14–24s | Unlock value | A token slides into a vault, a USDC token comes out | "Need cash? Borrow against what you own — without selling it. Or lend, and earn." |
-| 24–32s | Everyday money | PKR coin ⇄ USDC coin | "Deposit in rupees, withdraw in rupees. Simple." |
-| 32–44s | The threat | Tokens begin to crack under a faint quantum-grid overlay | "But today's digital ownership is signed with cryptography that quantum computers will break." |
-| 44–56s | The solution | A gold lock token seals the tokens; a chain of blocks forms | "QORA signs every action with post-quantum cryptography, and anchors it permanently on-chain." |
-| 56–66s | Proof | A phone shows "Verified" over a small proof | "Anyone can verify their ownership — offline, without trusting us." |
-| 66–75s | Close | Tokens gather into the QORA wordmark | "QORA. Own the real. Secure it for the quantum era." |
+| Time   | Scene          | Visual                                                      | Voice-over (draft)                                                                                  |
+| ------ | -------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| 0–6s   | Hook           | A gold bar on black, slow light sweep                       | "For centuries, real wealth meant gold, land, and bonds — out of reach for most people."            |
+| 6–14s  | Tokenization   | The bar splits into gold and silver tokens                  | "QORA turns real assets into small digital units — so anyone can own a piece, from just PKR 1,000." |
+| 14–24s | Unlock value   | A token slides into a vault, a USDC token comes out         | "Need cash? Borrow against what you own — without selling it. Or lend, and earn."                   |
+| 24–32s | Everyday money | PKR coin ⇄ USDC coin                                        | "Deposit in rupees, withdraw in rupees. Simple."                                                    |
+| 32–44s | The threat     | Tokens begin to crack under a faint quantum-grid overlay    | "But today's digital ownership is signed with cryptography that quantum computers will break."      |
+| 44–56s | The solution   | A gold lock token seals the tokens; a chain of blocks forms | "QORA signs every action with post-quantum cryptography, and anchors it permanently on-chain."      |
+| 56–66s | Proof          | A phone shows "Verified" over a small proof                 | "Anyone can verify their ownership — offline, without trusting us."                                 |
+| 66–75s | Close          | Tokens gather into the QORA wordmark                        | "QORA. Own the real. Secure it for the quantum era."                                                |
 
-End card: *QORA — Post-Quantum Secured Programmable Wealth Platform for Tokenized Real-World Assets* · "Final Year Project · Sandbox demo".
+End card: _QORA — Post-Quantum Secured Programmable Wealth Platform for Tokenized Real-World Assets_ · "Final Year Project · Sandbox demo".
 
 ---
 
