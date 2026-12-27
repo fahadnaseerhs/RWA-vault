@@ -4,6 +4,10 @@
  * zero-case guard (S4-17).
  *
  *   node scripts/conformance-report.mjs [--partial <dir>] [--out <dir>] [--native <target>]
+ *                                       [--failed-steps <JSON array of step messages>]
+ *
+ * --failed-steps comes from run-conformance.mjs. Each entry is a problem, so a run in which
+ * any step failed can never be reported as PASS.
  *
  * EXPECTED is written here on purpose. Deriving it from the results would let a suite that
  * never ran pass unseen.
@@ -41,7 +45,12 @@ export function expectedRows(native) {
     }
   };
   add("A", [...ML_DSA, SLH_DSA], ["keyGen", "sigGen", "sigVer"], native);
-  add("A", ML_KEM, ["keyGen", "encapsulation", "decapsulation"], native);
+  add(
+    "A",
+    ML_KEM,
+    ["keyGen", "encapsulation", "decapsulation", "encapsulationKeyCheck", "decapsulationKeyCheck"],
+    native,
+  );
   add("B", [FALCON], ["keyGen", "sigGen", "sigVer"], native);
   add("C", [FALCON, ...ML_DSA, ...ML_KEM], ["nistkat"], native);
   add("D", [FALCON, ...ML_DSA], ["oracle-verdict"], native);
@@ -165,6 +174,15 @@ function option(name, fallback) {
   return index === -1 ? fallback : process.argv[index + 1];
 }
 
+/** The runner's failed steps, as problems. Anything but an array of strings is refused. */
+export function failedStepProblems(text) {
+  const steps = JSON.parse(text);
+  if (!Array.isArray(steps) || !steps.every((step) => typeof step === "string")) {
+    throw new Error("--failed-steps must be a JSON array of strings");
+  }
+  return steps.map((step) => `step failed: ${step}`);
+}
+
 async function main() {
   const out = resolve(option("--out", join(packageRoot, "reports", "conformance")));
   const partial = resolve(option("--partial", join(out, "partial")));
@@ -179,7 +197,10 @@ async function main() {
     .flatMap((document) => document.rows)
     .sort((a, b) => keyOf(a).localeCompare(keyOf(b), "en"));
   const skippedGroups = documents.flatMap((document) => document.skippedGroups);
-  const found = problems(rows, expectedRows(native));
+  const found = [
+    ...failedStepProblems(option("--failed-steps", "[]")),
+    ...problems(rows, expectedRows(native)),
+  ];
   const status = found.length === 0 ? "PASS" : "FAIL";
   const report = { status, native, rows, skippedGroups, found };
 

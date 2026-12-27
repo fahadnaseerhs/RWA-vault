@@ -84,3 +84,36 @@ test("--check fails when a file is missing", async () => {
   assert.equal(result.code, 1);
   assert.match(result.stderr, /v\.json: missing/);
 });
+
+test("Source D lockfile pin passes on match and fails on mismatch", async () => {
+  const realManifest = JSON.parse(
+    await readFile(new URL("../vectors/manifest.json", import.meta.url), "utf8"),
+  );
+  const sourceD = realManifest.sources.D;
+  const dir = join(root, "lockfile");
+  await mkdir(dir);
+  const runWith = async (name, lockfileSha256, ...extra) => {
+    const manifest = join(dir, `${name}.json`);
+    await writeFile(manifest, JSON.stringify({ sources: { D: { ...sourceD, lockfileSha256 } } }));
+    return new Promise((done) => {
+      const child = spawn(process.execPath, [
+        script,
+        "--manifest",
+        manifest,
+        "--dir",
+        join(dir, "fetched"),
+        ...extra,
+      ]);
+      let stderr = "";
+      child.stderr.on("data", (chunk) => (stderr += chunk));
+      child.once("exit", (code) => done({ code, stderr }));
+    });
+  };
+
+  assert.equal((await runWith("good", sourceD.lockfileSha256, "--check")).code, 0);
+  for (const args of [["--check"], []]) {
+    const bad = await runWith("bad", "0".repeat(64), ...args);
+    assert.equal(bad.code, 1);
+    assert.match(bad.stderr, /native\/oracle\/Cargo\.lock: SHA-256 mismatch/);
+  }
+});

@@ -363,6 +363,33 @@ mod tests {
         }
     }
 
+    #[test]
+    fn invalid_ml_kem_keys_are_rejected_before_entering_c() {
+        for algorithm in [PqAlgorithm::MlKem768, PqAlgorithm::MlKem1024] {
+            let row = metadata(algorithm);
+            let ciphertext_bytes = row.ciphertext_bytes.expect("ciphertext length");
+
+            let before = crate::ffi_guard::count();
+            assert_eq!(
+                encapsulate(algorithm, &PublicKey::new(vec![0xff; row.public_key_bytes])).err(),
+                Some(PqError::MalformedKey)
+            );
+            assert_eq!(crate::ffi_guard::count(), before);
+
+            let before = crate::ffi_guard::count();
+            assert_eq!(
+                decapsulate(
+                    algorithm,
+                    &PrivateKey::new(vec![0u8; row.private_key_bytes]),
+                    &Ciphertext::new(vec![0u8; ciphertext_bytes]),
+                )
+                .err(),
+                Some(PqError::MalformedKey)
+            );
+            assert_eq!(crate::ffi_guard::count(), before);
+        }
+    }
+
     fn signature_standard_cases(algorithm: PqAlgorithm) {
         let pair = keygen(algorithm).expect("signature keygen");
         let signature = sign(algorithm, pair.private_key(), MESSAGE).expect("signature");

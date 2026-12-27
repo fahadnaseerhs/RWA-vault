@@ -7,7 +7,12 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { evidenceTable, expectedRows, problems } from "./conformance-report.mjs";
+import {
+  evidenceTable,
+  expectedRows,
+  failedStepProblems,
+  problems,
+} from "./conformance-report.mjs";
 
 const script = fileURLToPath(new URL("./conformance-report.mjs", import.meta.url));
 const adr = readFileSync(
@@ -29,13 +34,13 @@ const full = () =>
 const root = mkdtempSync(join(tmpdir(), "pq-report-"));
 after(() => rmSync(root, { recursive: true, force: true }));
 
-function run(name, documents) {
+function run(name, documents, extra = []) {
   const out = join(root, name);
   mkdirSync(join(out, "partial"), { recursive: true });
   documents.forEach((document, index) =>
     writeFileSync(join(out, "partial", `${index}.json`), JSON.stringify(document)),
   );
-  const result = spawnSync(process.execPath, [script, "--out", out, "--native", NATIVE], {
+  const result = spawnSync(process.execPath, [script, "--out", out, "--native", NATIVE, ...extra], {
     encoding: "utf8",
   });
   return { ...result, markdown: readFileSync(join(out, "report.md"), "utf8") };
@@ -80,6 +85,33 @@ test("duplicate and malformed rows are rejected", () => {
   assert.match(problems([...rows, rows[0]], expected)[0], /reported twice$/);
   rows[0] = { ...rows[0], pass: "1" };
   assert.match(problems(rows, expected)[0], /malformed counts$/);
+});
+
+test("a failed step makes a complete run FAIL and is named in report.md", () => {
+  const steps = ["Vectors (S4-01): exit 1", "Rust suites (S4-02 to S4-08, S4-10, S4-11): exit 101"];
+  const result = run(
+    "failed-steps",
+    [{ rows: full(), skippedGroups: [] }],
+    ["--failed-steps", JSON.stringify(steps)],
+  );
+  assert.equal(result.status, 1);
+  assert.match(result.markdown, /\*\*Result: FAIL\.\*\*/);
+  for (const step of steps) assert.ok(result.markdown.includes(`- step failed: ${step}`), step);
+});
+
+test("an empty failed-step list leaves a complete run PASS", () => {
+  const result = run(
+    "no-failed-steps",
+    [{ rows: full(), skippedGroups: [] }],
+    ["--failed-steps", "[]"],
+  );
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.markdown, /\*\*Result: PASS\.\*\*/);
+});
+
+test("a malformed failed-step list is refused", () => {
+  assert.throws(() => failedStepProblems("{}"), /JSON array of strings/);
+  assert.throws(() => failedStepProblems("[1]"), /JSON array of strings/);
 });
 
 test("all six primitives are expected", () => {

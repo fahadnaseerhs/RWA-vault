@@ -28,6 +28,10 @@ const katEnvironment = {
 };
 const kat = ["--locked", "--release", "--features", "kat"];
 
+// Every step that exited non-zero. The report step receives this list, so report.md can
+// never say PASS for a run in which a step failed (Debugger finding 2, 2026-12-27).
+const failedSteps = [];
+
 /** Run one command. Output is held and printed whole, because steps run side by side. */
 function run(label, command, args, { cwd = packageRoot, env = {}, quiet = false } = {}) {
   return new Promise((done, reject) => {
@@ -97,15 +101,26 @@ for (const [path, hint] of [
 await rm(reports, { recursive: true, force: true });
 await mkdir(partial, { recursive: true });
 for (const name of await readdir(differential).catch(() => [])) {
-  if (name.startsWith("cases-")) await rm(join(differential, name));
+  // native-vectors.txt too: a copy left from an earlier run must not count as fresh oracle
+  // input (Debugger finding 4, 2026-12-27).
+  if (name.startsWith("cases-") || name === "native-vectors.txt") {
+    await rm(join(differential, name));
+  }
 }
 
 const node = process.execPath;
 const platform = process.platform === "win32" ? "windows" : process.platform;
 const katRun = { cwd: native, env: katEnvironment };
 
+// --no-fail-fast: one failing test binary must not hide the results of the ones after it
+// (Debugger finding 3, 2026-12-27).
 const rustSuites = () =>
-  run("Rust suites (S4-02 to S4-08, S4-10, S4-11)", "cargo", ["test", ...kat], katRun);
+  run(
+    "Rust suites (S4-02 to S4-08, S4-10, S4-11)",
+    "cargo",
+    ["test", "--no-fail-fast", ...kat],
+    katRun,
+  );
 
 async function oracle() {
   const files = (await readdir(differential)).filter((name) => name.startsWith("cases-"));
@@ -151,12 +166,21 @@ const stages = [
   [() => run("Vectors (S4-01)", node, ["scripts/fetch-vectors.mjs"])],
   [rustSuites, addon, foundry],
   [oracle, crossRuntime],
-  [() => run("Report (S4-16, S4-17)", node, ["scripts/conformance-report.mjs"])],
+  // Built when the stage starts, so it holds the failures of every earlier stage.
+  [
+    () =>
+      run("Report (S4-16, S4-17)", node, [
+        "scripts/conformance-report.mjs",
+        "--failed-steps",
+        JSON.stringify(failedSteps),
+      ]),
+  ],
 ];
 for (const stage of stages) {
   for (const result of await Promise.allSettled(stage.map((step) => step()))) {
     if (result.status === "rejected") {
       process.exitCode = 1;
+      failedSteps.push(result.reason.message);
       console.error(`FAIL ${result.reason.message}`);
     }
   }

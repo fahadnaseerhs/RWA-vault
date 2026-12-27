@@ -109,10 +109,10 @@ pub(crate) fn fill(buffer: &mut [u8]) -> Result<(), PqError> {
 }
 
 #[cfg(feature = "kat")]
-pub(crate) fn with_kat_entropy<T>(
+pub(crate) fn with_kat_entropy<T, E>(
     bytes: &[u8],
-    operation: impl FnOnce() -> T,
-) -> Result<T, PqError> {
+    operation: impl FnOnce() -> Result<T, E>,
+) -> Result<Result<T, E>, PqError> {
     let already_active = KAT_ENTROPY.with(|slot| {
         let mut slot = slot.borrow_mut();
         if slot.is_some() {
@@ -134,7 +134,7 @@ pub(crate) fn with_kat_entropy<T>(
         let state = slot.borrow_mut().take().expect("KAT entropy scope exists");
         state.offset == state.bytes.len()
     });
-    if consumed_all {
+    if result.is_err() || consumed_all {
         Ok(result)
     } else {
         Err(PqError::InternalError)

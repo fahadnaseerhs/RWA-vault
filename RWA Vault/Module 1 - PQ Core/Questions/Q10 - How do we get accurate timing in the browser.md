@@ -2,17 +2,17 @@
 type: decision
 id: M1-Q10
 module: M1
-status: open
+status: decided
 raised_by: researcher
 raised_on: 2026-12-25
-blocks: [S5-02, S5-11]
+blocks: []
 recommendation: "A — isolated page"
-decision: ""
-decided_by: ""
-decided_on: ""
+decision: "A — isolated page, with the timer step recorded"
+decided_by: "Fahad Naseer"
+decided_on: "2026-12-27"
 adr: none
 tags: [rwa-vault, decision, m1, t5]
-updated: 2026-12-25
+updated: 2026-12-27
 ---
 # Q10 — How do we get accurate timing in the browser?
 
@@ -30,6 +30,6 @@ updated: 2026-12-25
 **ADR or criteria affected:** none expected; adds detail to ADR 0010.
 
 ## Decision
-> _Empty until Fahad decides._
+> **A, decided by Fahad Naseer on 2026-12-27.** The browser page is served with COOP and COEP headers and refuses to run without isolation. The report records the timer step and flags results close to it.
 
 Up: [[Decisions/Open Questions for Fahad]] · Related: [[Tasks/T5 - Benchmarks]], [[Specs/T5 - Benchmarks Build Spec]] (B2)

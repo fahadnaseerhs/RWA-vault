@@ -1,16 +1,11 @@
 # ADR 0032 — Conformance Sources C and D: hash comparison and repeatable results only
 
-- **Status:** Reserved
+- **Status:** Accepted (2026-12-27)
 - **Date:** 2026-12-25
 - **Deciders:** Fahad Naseer
 - **Answers:** M1-Q06 and M1-Q07 (decided 2026-12-25, option A for both)
 - **Supersedes:** the wording of **Source C** and **Source D** in ADR 0009 only. The rest of ADR 0009, including its
   evidence-grade table, stands unchanged.
-
-## Status note
-
-The decision is made and binding. The number is claimed only once this file is **committed**, and the record becomes
-`Accepted` when Fahad accepts this text.
 
 ## Context
 

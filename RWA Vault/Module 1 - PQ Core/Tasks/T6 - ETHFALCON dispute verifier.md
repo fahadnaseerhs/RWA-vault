@@ -20,7 +20,7 @@ updated: 2026-11-22
 ## Blockers
 | Blocker | Kind | Owner | Clears when |
 |---|---|---|---|
-| S4-14 (conformance vectors) | task | Coder | T4 status is `done` after Researcher VERIFY |
+| Acceptance criteria not written | task | 🧭 Researcher | A `PLAN` with runnable criteria is in the T6 thread |
 
 ## Subtasks
 - [ ] **S6-01** Vendor ETHFALCON at `7d5ecd41…` into `contracts/lib/ethfalcon/` with PROVENANCE and the MIT licence

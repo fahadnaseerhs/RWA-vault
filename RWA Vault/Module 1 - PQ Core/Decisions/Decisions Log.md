@@ -33,5 +33,10 @@ A running record of decisions made for M1. Open items live in [[Open Questions f
 | [[Questions/Q06 - What replaces the missing PQClean rsp files\|Q06]] | A — compare hashes with PQClean's published nistkat-sha256 | 2026-12-25, Fahad Naseer |
 | [[Questions/Q07 - What must the second-opinion library match\|Q07]] | A — compare only what is repeatable, with the library unmodified | 2026-12-25, Fahad Naseer |
 | [[Questions/Q08 - What does Foundry check for Falcon before T6\|Q08]] | A — structure only in T4; signature verification in T6 | 2026-12-25, Fahad Naseer |
+| [[Questions/Q09 - Do we time native benchmarks with criterion or our own harness\|Q09]] | A — our own timing harness, one timing per operation | 2026-12-27, Fahad Naseer |
+| [[Questions/Q10 - How do we get accurate timing in the browser\|Q10]] | A — isolated page, with the timer step recorded | 2026-12-27, Fahad Naseer |
+| [[Questions/Q11 - How do we detect a 25 percent slowdown in CI\|Q11]] | A — base and new commit measured in one job, on one machine | 2026-12-27, Fahad Naseer |
+| [[Questions/Q12 - Is T5 done if Falcon signing misses 500 ms on the phone\|Q12]] | A — done when measured and labelled met or breached | 2026-12-27, Fahad Naseer |
+| [[Questions/Q13 - How is a benchmark machine fingerprinted\|Q13]] | A — the fingerprint definition in the T5 spec | 2026-12-27, Fahad Naseer |
 
 Up: [[Module 1 - PQ Core]] · Related: [[Open Questions for Fahad]], [[ADR Index]]

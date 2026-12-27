@@ -252,6 +252,9 @@ pub mod ffi {
             ct: *const u8,
             sk: *const u8,
         ) -> c_int;
+
+        // FIPS 202 from `vendor/pqclean/common/fips202.c` (compiled once by `build.rs`).
+        pub fn sha3_256(output: *mut u8, input: *const u8, inlen: usize);
     }
 }
 
