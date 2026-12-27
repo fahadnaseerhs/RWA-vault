@@ -31,7 +31,7 @@ import {
   rebuildBookFromEvents,
   reconcileBookWithChain,
 } from "./book.mjs";
-import { assertOutsideRepo } from "./cli.mjs";
+import { assertOutsideRepo } from "./engine.mjs";
 import {
   CLI,
   ATTEST,

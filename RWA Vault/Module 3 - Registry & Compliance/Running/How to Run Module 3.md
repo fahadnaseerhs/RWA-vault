@@ -217,6 +217,21 @@ M3_AGENT_PK=...     M3_CUSTODIAN_PUB_DIR=/path/to/pub pnpm m3:attest admit  <env
 
 Tests: `pnpm test:custodian` (needs `pnpm pq:addon`).
 
+### 7e. The custodian desk screen (T8.3, S1)
+Needs `pnpm install` and `pnpm pq:addon` once. From the repo root:
+```bash
+pnpm m3:desk                       # practice copy on this computer
+pnpm m3:desk --network public      # Arbitrum Sepolia; the desk only reads it
+```
+The window shows an address (`http://127.0.0.1:5175`) and a code. Open the address, type the code, and leave the window open.
+
+**First use:** create the key, then register its public half. The private key stays in `~/.qora-custodian-practice` or `~/.qora-custodian` (public), never in the page. Copy that folder to a drive you lock away. For the public network, commit the two files the desk writes in `contracts/script/input/`. On the practice copy the files go to `contracts/.onboard/`.
+
+**Each day:** weigh, review, sign, save the slip file, and give it to the submitter. The submitter posts it in the console (§7b).
+
+### 7f. Owner actions (T6.4, S5)
+Page `#owners` of the operations console (§7b). It needs a deployment owned by the 2 of 3 owner wallet, as the Deploy screen makes. Owner 1 prepares an action, signs, and sends the link. Owner 2 opens the link, signs, and carries it out. Connecting the token to its lot is needed once for each lot, after the agent registers it.
+
 ## 8. The "bypass" demo (T6.3)
 The chain refuses on its own; no script or console is involved. After §7 (the provider, anvil account 3, holds the lot), from `contracts/`:
 ```bash

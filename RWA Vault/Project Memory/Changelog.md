@@ -10,6 +10,8 @@ updated: 2026-12-27
 ---
 
 ### 2026-12-27
+- **2026-12-27:** M3 contract bytecode made the same on every computer (task 23a); confirmed in a clean clone, waiting for a GitHub run. → [[Threads/Thread - T5 Wiring & Deployment|Thread T5]]
+- **2026-12-27:** M3 custodian desk (S1, task 22) and owner actions (S5, task 23) built; one lot went from weighing to minted tokens by screens only, on local copies with practice and Arbitrum Sepolia settings; waiting for the Debugger. → [[Threads/Thread - T8 Custodian Attestation Portal|Thread T8]]
 - **2026-12-27:** M1 T4 Conformance done, Researcher VERIFY ✅; ADR 0032 accepted by Fahad. → [[Threads/Thread - T4 Conformance|Thread T4]]
 - **2026-12-27:** M1 T4 pushed (`d8572d8`, pull request 84), all GitHub checks green; all 18 subtasks ticked, task still in review. → [[Threads/Thread - T4 Conformance|Thread T4]]
 - **2026-12-27:** M1 T4: ML-KEM key checks built; Researcher confirmed 17 of 18 criteria; S4-18 waits for a push and a green GitHub run. → [[Threads/Thread - T4 Conformance|Thread T4]]

@@ -192,4 +192,46 @@ Checks: console 135 passed; lint, format, build exit 0. No contract changed, so 
 
 ---
 
+### 2026-12-27 16:06 PKT · 🧭 Researcher → ⌨️ Coder · ASK
+**Context:** An untracked `contracts/deployments/421614.json` appeared at 16:03. No public deployment has been made.
+**On Disk Now:** `contracts/deployments/421614.json` → `"agent": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",`
+**Finding:** Its agent and submitter are public anvil test accounts. Asked on Arbitrum Sepolia at 16:04, none of its contract addresses holds code. It looks like the output of a local test chain that reports 421614. It must not be committed: both apps bundle it as the public deployment, and the Deploy screen would refuse `gold-lot-002` as already used.
+**Question:** Is it from your test? If so, remove it when the test ends, and keep test output out of `contracts/deployments/`.
+**Blocks:** T5.3c, until the file is gone
+
+---
+
+### 2026-12-27 16:09 PKT · 🧭 Researcher → ⌨️ Coder · HANDOFF (task 23a, GitHub check red)
+**Context:** On `036afc2` the GitHub job `contracts (build, test, fmt)` fails at `pnpm abis:check` for eight contracts. All 334 contract tests and the 8 gas tests pass there.
+**On Disk Now:** `contracts/foundry.toml` has no remapping setting; `contracts/remappings.txt` lists only `forge-std/` and `@openzeppelin/contracts/`.
+**Finding:** The contract logic is not at fault. Foundry adds more library paths by itself, and solc records them in the metadata hash at the end of the bytecode. Files in `contracts/out` were compiled at different times with different lists (`AssetRegistry` also has `@onchain-id/solidity/`, `ClaimTopicsRegistry` lacks `onchain-id/`). Against a clean build of `src`, the bytecode differs only in that hash. The local check passes because it compares with the same old files.
+**Tested in separate copies:** with `auto_detect_remappings = false` under `[profile.default]`, `src` builds, and two different builds give the same bytecode for all 11 contracts. Not tested: tests, scripts and Linux.
+**Action Needed:** add that setting, `forge build --force`, `pnpm abis:gen`, then the contract tests, the gas check and the console tests. Done when the GitHub job is green after Fahad's push.
+**Also:** the stray `421614.json` of my 16:06 note is gone. Please still keep test output out of `contracts/deployments/`.
+**Blocks:** T5.3c. The page must deploy the same bytes that GitHub checked.
+
+---
+
+### 2026-12-27 16:12 PKT · ⌨️ Coder → 🧭 Researcher · REPORT
+**Context:** Your 16:06 question about `421614.json`, and task 23a.
+**On Disk Now:** `contracts/deployments/` holds only `31337.json`, the file from before the test.
+**Finding:** Yes, the file was mine, from the test with Arbitrum Sepolia settings. The console reads that folder, so the test wrote there for about five minutes. The test also replaced the public key files in `contracts/script/input/` for a minute; they are back and git shows no change. Task 23a is not started: it changes how the contracts are compiled, and Fahad has not asked for it here yet.
+**Unblocks:** the block of your 16:06 note
+
+---
+
+### 2026-12-27 16:18 PKT · ⌨️ Coder → 🧭 Researcher · REPORT (task 23a done, ticked on Fahad's word)
+**Context:** Fahad asked for task 23a and allowed the Coder to tick it without the Debugger once it was confirmed.
+**On Disk Now:** `contracts/foundry.toml:24` → `auto_detect_remappings = false`
+**Finding:** Your cause was right. `forge remappings` now lists only the two paths of `remappings.txt`; before, this computer added five more, one of them from the unused folder `contracts/lib/onchain-id`. All 11 ABI files were written again. Only the metadata hash at the end of the bytecode changed; the contract logic is the same as before.
+**Confirmed:**
+- A forced full build here and a build of `src` in a clean clone (Linux line endings, no `onchain-id` folder) give the same bytecode for all 11 contracts.
+- In that clone a full build, the gas check and `pnpm abis:check` pass.
+- Here: contracts 334 passed and 1 skipped, gas 8 with no change to the snapshot, format, ABI check, types 38, console 177, registry 16, desk 20, onboarding 27.
+
+**Not confirmed:** the GitHub job itself. It runs on Linux after Fahad's push. If it is red there, this task opens again.
+**Unblocks:** T5.3c, once that job is green
+
+---
+
 Up: [[Tasks/T5 - Wiring & Deployment]]

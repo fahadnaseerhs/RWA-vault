@@ -121,6 +121,7 @@ Fahad ruled that no person uses a command line ([[Questions/Q32 - Is the custodi
 | **21** | S4 investor approval and the simulated slip ([[Specs/T5.3a - Investor Approval and Slip on Arbitrum\|T5.3a spec]]), S3 freeze, S2 checked on 421614 | ✅ closed 2026-12-27; the S2 fork check moves to T5.3b |
 | **21a** | Screen defects DBG-19 to DBG-25 and the "Register asset" preview, as ruled 2026-12-27 14:03 in Thread T7 | ✅ closed 2026-12-27 |
 | **21b** | S7 Deploy screen ([[Specs/T5.4 - Deploy Screen Spec\|Deploy screen spec]]) | ✅ closed 2026-12-27 |
+| **23a** | **First:** make the GitHub contract check green: fixed library paths, clean build, new ABI files. Details: [[Threads/Thread - T5 Wiring & Deployment\|Thread T5]], last HANDOFF | ✅ closed 2026-12-27 by Fahad's permission; GitHub run after his push still to come |
 | **22** | S1 custodian desk and its local signing program ([[Specs/T8.6 - Custodian Research and Desk Design\|T8.6 research]]) | **now** |
 | **23** | S5 owner approvals, our own page; shares the signing code of S7 | **now** |
 

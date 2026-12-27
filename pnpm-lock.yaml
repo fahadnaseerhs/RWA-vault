@@ -40,6 +40,49 @@ importers:
         specifier: workspace:*
         version: link:../../packages/config
 
+  apps/custodian-desk:
+    dependencies:
+      '@rwa-vault/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      '@tanstack/react-query':
+        specifier: 5.59.0
+        version: 5.59.0(react@18.3.1)
+      react:
+        specifier: 18.3.1
+        version: 18.3.1
+      react-dom:
+        specifier: 18.3.1
+        version: 18.3.1(react@18.3.1)
+    devDependencies:
+      '@rwa-vault/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@testing-library/dom':
+        specifier: 10.4.0
+        version: 10.4.0
+      '@testing-library/react':
+        specifier: 16.0.1
+        version: 16.0.1(@testing-library/dom@10.4.0)(@types/react-dom@18.3.1)(@types/react@18.3.12)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      '@types/react':
+        specifier: 18.3.12
+        version: 18.3.12
+      '@types/react-dom':
+        specifier: 18.3.1
+        version: 18.3.1
+      '@vitejs/plugin-react':
+        specifier: 4.3.3
+        version: 4.3.3(vite@5.4.10(@types/node@20.19.43))
+      jsdom:
+        specifier: 25.0.1
+        version: 25.0.1
+      vite:
+        specifier: 5.4.10
+        version: 5.4.10(@types/node@20.19.43)
+      vitest:
+        specifier: 2.1.4
+        version: 2.1.4(@types/node@20.19.43)(jsdom@25.0.1)
+
   apps/gold-registry:
     dependencies:
       '@rwa-vault/types':

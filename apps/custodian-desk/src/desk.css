@@ -1,0 +1,166 @@
+/* Places things only. Colours and fonts come from @rwa-vault/ui (AC-UI-1). */
+.desk h1 {
+  margin: var(--q-4) 0;
+  font-size: clamp(2.75rem, 1.8rem + 3.6vw, 5rem);
+}
+
+.pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--q-1) var(--q-3);
+  margin-bottom: var(--q-4);
+}
+
+.pages a {
+  padding: var(--q-1) 0;
+  color: var(--q-text-second);
+}
+
+.pages a[aria-current] {
+  color: var(--q-text);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.desk-body {
+  display: grid;
+  grid-template-columns: minmax(0, 15rem) minmax(0, 46rem);
+  gap: var(--q-4) var(--q-6);
+  align-items: start;
+}
+
+.step,
+.step-part {
+  display: grid;
+  gap: var(--q-3);
+  justify-items: start;
+  max-width: 46rem;
+}
+
+.step > *,
+.step-part > * {
+  max-width: 100%;
+}
+
+.step > :not(button, dialog, a),
+.step-part > :not(button, dialog, a) {
+  width: 100%;
+}
+
+.step-part,
+.lot + .lot {
+  padding-top: var(--q-4);
+  border-top: 1px solid var(--q-line);
+}
+
+.go {
+  padding: var(--q-1) 0;
+}
+
+.bar,
+.choice {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--q-2) var(--q-3);
+  justify-items: start;
+  min-width: 0;
+  margin: 0;
+  padding: var(--q-2) 0 0;
+  border: 0;
+  border-top: 1px solid var(--q-line);
+}
+
+.choice {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.bar legend,
+.choice legend {
+  padding: 0 var(--q-2) 0 0;
+  font-weight: 500;
+}
+
+.bar > .q-field,
+.pair > .q-field {
+  width: 100%;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--q-2) var(--q-3);
+}
+
+.oath {
+  font-size: var(--q-figure);
+  font-weight: 300;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.slips {
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.slips th,
+.slips td {
+  padding: 0.75rem var(--q-3) 0.75rem 0;
+  border-bottom: 1px solid var(--q-line);
+  vertical-align: top;
+  overflow-wrap: break-word;
+}
+
+.slips thead th {
+  color: var(--q-text-second);
+  font-weight: 400;
+}
+
+.slips td:first-of-type {
+  white-space: nowrap;
+}
+
+.slips .q-note {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 60rem) {
+  .desk-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A phone shows each slip as its own list. The headings stay for screen readers. */
+@media (max-width: 40rem) {
+  .bar,
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .slips thead {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  .slips tr {
+    display: grid;
+    padding: var(--q-2) 0;
+    border-bottom: 1px solid var(--q-line);
+  }
+
+  .slips th,
+  .slips td {
+    padding: 0.25rem 0;
+    border: 0;
+  }
+
+  .slips tbody th::before {
+    content: "Slip ";
+  }
+
+  .slips td::before {
+    content: attr(data-name) ": ";
+    color: var(--q-text-second);
+  }
+}
