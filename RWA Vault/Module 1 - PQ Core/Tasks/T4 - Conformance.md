@@ -3,10 +3,10 @@ type: task
 id: M1-T4
 module: M1
 stage: 4
-status: in-review
+status: done
 agent: coder
 assignee: "Fahad Naseer (version 1, reassigned 2026-12-25)"
-progress: 17/18
+progress: 18/18
 depends_on: [M1-T3]
 unblocked_by: []
 thread: "[[Threads/Thread - T4 Conformance]]"
@@ -21,10 +21,7 @@ updated: 2026-12-27
 ## Blockers
 | Blocker | Kind | Owner | Clears when |
 |---|---|---|---|
-| Debugger re-check of findings 1 to 5, 7 and ruling 3 | check | 🐞 Debugger | Recorded in the thread |
-| S4-18 for the current code | task | ⌨️ Coder | Pushed, and `pq-conformance` is green on a PR |
-| Text of ADR 0032 | decision | 👤 Fahad | ADR status is `Accepted` |
-| Hashes in `vectors/manifest.json` | review | 👤 Fahad | Reviewed by a person, after the Source D edit |
+| None | — | — | Closed with `VERIFY ✅` on 2026-12-27 |
 
 ## Subtasks
 > Use the **external-interface** ACVP groups for ML-DSA and SLH-DSA, with each case's own context (Q04). Production keeps an empty context.
@@ -46,7 +43,7 @@ updated: 2026-12-27
 - [x] **S4-15** Bidirectional cross-runtime suite over all 6 primitives
 - [x] **S4-16** Report emitter (JSON + Markdown) with the ADR 0009 evidence-grade table
 - [x] **S4-17** Zero-case guard: a primitive with 0 executed cases fails the run
-- [ ] **S4-18** CI job `pq-conformance`: reports only, never binaries
+- [x] **S4-18** CI job `pq-conformance`: reports only, never binaries
 
 ## Acceptance criteria (runnable by a third party)
 Logged 2026-11-22 by the Researcher for assignee Hassan Attique. Every criterion runs from `packages/pq-core` on a clean checkout. The Researcher runs them and records output in a `VERIFY ✅` entry. T4 is `done` only when AC-S4-01 to AC-S4-18 all pass on disk. AC-S4-02, 04, 06, 08, 09 and 14 were reworded on 2026-12-25 to match Q04 to Q08. AC-S4-01, 02 and 03 were reworded on 2026-12-27 by the Researcher's `RULING`.

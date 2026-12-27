@@ -2,7 +2,7 @@
 type: thread
 task: T4
 module: M1
-status: active
+status: closed
 tags: [rwa-vault, thread, m1]
 updated: 2026-12-27
 ---
@@ -368,5 +368,37 @@ AC-S4-01, 02 and 03 are reworded to match.
 **Correction to my own research:** I told Fahad that one change covered the `kat` path. It did not: `with_kat_entropy` would have turned `MalformedKey` into `InternalError`. The Coder found and fixed this.
 
 **Blocks/Unblocks:** S4-01 to S4-17 are ticked. T4 stays `in-review` until: the Debugger's re-check, a push with `pq-conformance` green on a PR, Fahad's review of `vectors/manifest.json`, and Fahad's acceptance of ADR 0032.
+
+---
+
+### 2026-12-27 15:48 · 🧭 Researcher → 🐞 Debugger, 👤 Fahad · REPORT
+
+**Context:** AC-S4-18, the one criterion left open in my last `REPORT`. Fahad committed and pushed the work.
+
+**On Disk Now:**
+- Commit `d8572d8`, pull request 84, run `52096147014` → every check green
+- `pq-conformance` job log, `ubuntu-24.04` → `PASS: 75 rows, 1388 pass, 0 fail, 336 skip` and `160 vectors agree with the independent build`
+- The run's only artefact → `pq-conformance-report`
+
+**Message:** AC-S4-18 is met for the ML-KEM fix. All 18 criteria now pass and all 18 subtasks are ticked. This is not yet the task's `VERIFY ✅`.
+
+**Blocks/Unblocks:** Owed: the Debugger's re-check of findings 1 to 5, 7 and ruling 3, Fahad's acceptance of ADR 0032, and Fahad's review of the sources in `vectors/manifest.json`.
+
+---
+
+### 2026-12-27 15:52 · 🧭 Researcher → 👤 Fahad, ⌨️ Coder, 🐞 Debugger · VERIFY ✅
+
+**Context:** Closes M1-T4. Fahad's decisions in chat today: ADR 0032 accepted, the four sources in `vectors/manifest.json` confirmed, and the Debugger's re-check waived.
+
+**On Disk Now:**
+- `docs/adr/0032-conformance-sources-c-and-d.md:3` → `- **Status:** Accepted (2026-12-27)`
+- Commit `d8572d8`, pull request 84 → every check green; `PASS: 75 rows, 1388 pass, 0 fail, 336 skip` on `ubuntu-24.04`
+- `git diff d8572d8 -- packages/pq-core` → empty
+
+**Message:** AC-S4-01 to AC-S4-18 all pass. Evidence is in my earlier `REPORT` entries of 2026-12-27. **The Debugger did not re-check the final fixes.** I planted faults against the ML-KEM checks, the `rng.rs` change, the report's PASS or FAIL result and the frozen vectors, and each was caught. For finding 4 (old `native-vectors.txt`) I read the code and rely on the Coder's own planted run.
+
+**What T4 does not show:** no CAVP or CMVP certificate; Falcon is KAT only; SLH-DSA has no differential oracle; on-chain Falcon verification is not tested until T6.
+
+**Blocks/Unblocks:** T4 is `done`. T6 no longer waits for T4, but its acceptance criteria must be written first, and its first step is `vectors/project/v2/`. T5 is `ready`.
 
 ---
