@@ -272,4 +272,67 @@ The working folder on top of `8ce4f4c`, uncommitted. **All four pass. No Debugge
 **Suites:** contracts 328 passed, 1 skipped (fork), run in parts · gas check 8, `forge fmt`, ABIs pass · custodian 23 · onboarding 26 · console 26 · ms1 invariants 4 of 4 at
 10,000 runs and 500,000 calls. **Not tested:** public network, Arbitrum Sepolia fork, browser click-through, GitHub CI.
 
+## 10. Screens: work order tasks 19b, 20, 20b and 21 (2026-12-27 13:57 PKT)
+Commit `7e9948f`, clean clone outside this folder. Real Chrome, one isolated browser per person, real mouse and key events, two local anvil chains (31337). No public network. No code changed.
+
+**What passed**
+
+| Check | Result |
+|---|---|
+| Approval (S4) | investor, officer, agent by links only; `isVerified` true on chain; the investor's page follows by itself |
+| Forged links | 8 kinds, opened as investor and as agent: another signer, one changed digit, another wallet, another identity, another chain, cut off, script in the country, address with no contract. None gave a button. The last was confirmed as agent only |
+| Tampered slips | reserve, slip number, time, signature, chain, lot, extra field, no signature, not JSON: each refused, "Next" off. A bad slip loaded after a good one also turns "Next" off |
+| Wrong roles | owner, officer, investor and a stranger refused on the lot and freeze pages; owner and submitter refused on approval. The submitter cannot register, admit, mint or freeze; the agent cannot submit |
+| Submitter records something else than the slip | agent sees "reserve differs. Do not continue", Admit off |
+| Freeze (S3) | FROZEN confirmed with `cast`; needs a reason; "Go back" sends nothing |
+| Registry (S6) | equals the chain for PENDING, LIVE, minted, FROZEN and stale; says so when the node is lost |
+| Keyboard only | approval, onboarding to 999.9 g and freeze done with keys alone; every stop has a visible mark; Tab stays inside a preview |
+| 20b | genuine slip accepted and tampered slip refused in the production build and on the dev server |
+| Widths, motion | no sideways scroll at 375 and 1440 px; a LIVE bar moves, and is still with reduced motion |
+| Suites | ui 74, console 68, registry 15 passed; pq-core and types exit 0; both builds pass |
+
+**Defects**
+
+- **DBG-19 (medium, needs a ruling).** One approval can put a second, unchecked wallet on the list. The officer's signature covers the identity, not the wallet. Steps: approved investor A calls
+  `addKey` on their own identity for wallet B, then sends the agent a link with wallet B and A's identity. The agent's page shows "Register the investor" with no warning. **Result on chain: `isVerified(B)` is true;
+  the officer never saw B.** It needs A's cooperation and the agent's click. `apps/ops-console/src/ui/ApprovePage.tsx:162` → `{request && s && !s.ownedByWallet ? (` passes, because B now holds a key.
+- **DBG-20 (low).** `apps/gold-registry/src/App.tsx:89` → `const fromHash = () => decodeURIComponent(location.hash.slice(1));`. An address ending in `#%` leaves the public page blank (`URIError: URI malformed`).
+  Fix: catch it and show the default lot.
+- **DBG-21 (low).** `apps/ops-console/src/onboarding/send.ts:28` → `return describeRevert(e instanceof ChainRevert ? e.revert : undefined, now);`. With the node lost, "Freeze it now" says "The chain refused this step for an
+  unexpected reason", but the chain was never reached. In an emergency the agent is told the wrong thing. Fix: a separate sentence for a lost connection, saying whether anything was sent.
+- **DBG-22 (low).** `apps/ops-console/src/ui/Connect.tsx:32` → `setError(e instanceof Error ? e.message : String(e));`. A wrong RPC address shows raw library text, with the whole address, any key in it, and `Version: 2.21.0`.
+  Same fault as DBG-16. Fix: a plain sentence with the address redacted.
+- **DBG-23 (low).** `AdmitStep.tsx` and `MintStep.tsx` never read `snap.isError`. With the node lost for 14 s, the Admit step still showed LIVE and no warning. The freeze and registry pages have one. Fix: the same warning.
+- **DBG-24 (low).** `packages/ui/src/dialog.tsx:29` → `return () => d?.close();`. After Escape or "Go back" the focus is on nothing, though the comment above promises to return it; a keyboard user starts again at the top.
+  The same happens after each step change. Fix: remember the opening button and focus it; on a new step, focus its heading.
+- **DBG-25 (low).** While a transaction waits to be mined, the page shows only a greyed button: no "sent", no transaction number. With mining stopped it stayed so for 200 s. Fix: show the hash as soon as it is sent.
+
+**Criterion not met as written: AC-T6.4-7** ("Every sending or signing button shows a preview first"). `AdmitStep.tsx:288` → `onClick={() => onRegister(hash)}` sends at once. The page does show every field and needs a tick.
+Either add the preview or change the criterion.
+
+**Not tested:** MetaMask or any real wallet; Arbitrum Sepolia, real or forked; explorer links; the "next block" wait; a screen reader. Once, the "I have checked these details" box had the focus while outside the visible area; not confirmed.
+
+## 11. Work order tasks 21a and 21b (2026-12-27 15:25 PKT)
+Real Chrome on private chains with ids 31337 and 421614, holding Safe's real 1.4.1 code. A stand-in browser wallet signed. Nothing was sent to a public network. Fahad allowed the Debugger to fix what it found here.
+
+**DBG-19 to DBG-25 and the Register preview: closed.** Ten changed approval links leave the agent no button, the DBG-19 second wallet included; that wallet stays unverified. The page warns about 14 seconds after the chain is lost.
+
+**Deploy screen:** 13 transactions and 2 signatures give 32 of 32 checks. The script's own `verifyWiring` accepts the result on both chain ids. Reopening after each step, a refusal, a lost answer, another network, a foreign signature and a second tab never deployed anything twice.
+
+| # | Defect | Fix |
+|---|---|---|
+| **DBG-26** | The wallet sent a transaction, then lost its network; the page said "Nothing was sent". Connecting could show the wallet's raw text | `ui/DeployPage.tsx`, `sentence`: says it looks up what happened first |
+| **DBG-27** | "Every page now uses this deployment" was false: a new addresses file was not seen until the servers were restarted | `deploy/helper.ts` and `gold-registry/vite.config.ts` watch `contracts/deployments`; the sentence says to load open pages again |
+| **DBG-28** | A second tab that fell behind did nothing when pressed, without a word | reads the saved progress first |
+| **DBG-29** | An open page went on deploying to a practice chain that had been wiped | `deploy/chain.ts`, `ready`: looks for the newest step; practice only |
+| **DBG-30** | "Start again" put the default lot and token names back; the token name is permanent once deployed | keeps what was typed |
+| **DBG-31** | Said the wallet was waiting when the network was | the sentence follows the state |
+| **DBG-32** | AC-20 was not met in the console: a wrong address checksum was not named | `ui/AssetStep.tsx`, provider wallet and token |
+
+Each has a test that failed first, all in `apps/ops-console/src/__tests__/`.
+
+**Suites:** console 145, ui 95, registry 16, types, onboarding 27, custodian 23, contracts 334 passed and 1 skipped, gas 8; build, typecheck and lint pass. The contract suites ran before the fixes, which change no contract.
+
+**Not tested:** a real MetaMask; Arbitrum Sepolia, real or forked; a screen reader. DBG-27's registry fix has no automatic test, only the Chrome check.
+
 Up: [[Tasks/T7 - Acceptance & MS1 Readiness]] · Thread: [[Threads/Thread - T7 Acceptance & MS1 Readiness]]

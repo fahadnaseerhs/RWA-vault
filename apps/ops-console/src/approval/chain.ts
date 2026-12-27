@@ -1,14 +1,23 @@
 /**
- * Screen S4's only contact with the chain: what is known about one investor, one signature and
- * three writes (create the identity, add the claim, register). Nothing else is here (AC-14).
+ * Screen S4's only contact with the chain: what is known about one investor, two signatures
+ * and three writes (create the identity, add the claim, register). Nothing else is here (AC-14).
  */
 import { identityAbi, identityBytecode, identityRegistryAbi } from "@rwa-vault/types";
-import type { Address, Hex } from "viem";
+import type { Address, Hex, PublicClient } from "viem";
 import { openWallet, type Connection, type SignerChoice } from "../onboarding/chain.js";
 import type { Deployment } from "../onboarding/deployments.js";
 import { ZERO_ADDRESS } from "../onboarding/logic.js";
-import { ChainRevert, SignerRefused, readable, sendChecked, writer } from "../onboarding/send.js";
+import {
+  ChainRevert,
+  SignerRefused,
+  readable,
+  sendChecked,
+  writer,
+  type OnSent,
+} from "../onboarding/send.js";
 import { CLAIM_DATA, ECDSA_SCHEME, KYC_TOPIC, claimHash, keyOf } from "./claim.js";
+import { approvalSigner, approvalTypedData, type Approved } from "./consent.js";
+import type { ApprovalRequest } from "./request.js";
 
 export type ApprovalRole = "investor" | "officer" | "agent";
 
@@ -29,10 +38,13 @@ export interface ApprovalChain {
   readonly role: ApprovalRole;
   status(wallet: Address, identity?: Address): Promise<ApprovalStatus>;
   claimValid(identity: Address, signature: Hex): Promise<boolean>;
-  createIdentity(): Promise<Address>;
+  /** The KYC officer approved exactly this wallet, identity and country, on this registry. */
+  approvalValid(r: ApprovalRequest): Promise<boolean>;
+  createIdentity(onSent?: OnSent): Promise<Address>;
   signClaim(identity: Address): Promise<Hex>;
-  addClaim(identity: Address, signature: Hex): Promise<Hex>;
-  register(wallet: Address, identity: Address, country: number): Promise<Hex>;
+  signApproval(r: Approved): Promise<Hex>;
+  addClaim(identity: Address, signature: Hex, onSent?: OnSent): Promise<Hex>;
+  register(wallet: Address, identity: Address, country: number, onSent?: OnSent): Promise<Hex>;
 }
 
 /**
@@ -55,17 +67,21 @@ export function approvalRole(signer: Address, d: Deployment, isOfficer: boolean)
 
 const PURPOSE = { management: 1n, claim: 3n } as const;
 
+/** The KYC issuer contract's own answer. */
+const isKycKey = (pub: PublicClient, d: Deployment, who: Address) =>
+  pub.readContract({
+    address: d.kycIssuer,
+    abi: identityAbi,
+    functionName: "keyHasPurpose",
+    args: [keyOf(who), PURPOSE.claim],
+  });
+
 export async function connectApproval(
   choice: SignerChoice,
   deploymentFor: (chainId: number) => Deployment | undefined,
 ): Promise<ApprovalChain> {
   const c = await openWallet(choice, deploymentFor);
-  const isOfficer = await c.pub.readContract({
-    address: c.deployment.kycIssuer,
-    abi: identityAbi,
-    functionName: "keyHasPurpose",
-    args: [keyOf(c.signer), PURPOSE.claim],
-  });
+  const isOfficer = await isKycKey(c.pub, c.deployment, c.signer);
   return approvalChain(c, approvalRole(c.signer, c.deployment, isOfficer));
 }
 
@@ -127,15 +143,25 @@ function approvalChain(
       return { listedIdentity, verified, ownedByWallet, claimHeld: held };
     },
     claimValid: (identity, signature) => issuerConfirms(identity, signature, CLAIM_DATA),
-    async createIdentity() {
-      const receipt = await sendChecked(pub, chainId, () =>
-        wallet.deployContract({
-          abi: identityAbi,
-          bytecode: identityBytecode,
-          args: [signer, false],
-          account,
-          chain: null,
-        }),
+    async approvalValid(r) {
+      const who = await approvalSigner(chainId, d.identityRegistry, r);
+      return !!who && isKycKey(pub, d, who);
+    },
+    async createIdentity(onSent) {
+      const receipt = await sendChecked(
+        pub,
+        chainId,
+        (asking) => {
+          asking();
+          return wallet.deployContract({
+            abi: identityAbi,
+            bytecode: identityBytecode,
+            args: [signer, false],
+            account,
+            chain: null,
+          });
+        },
+        onSent,
       );
       const address = receipt.contractAddress;
       if (!address || address === ZERO_ADDRESS) throw new ChainRevert(undefined);
@@ -148,16 +174,29 @@ function approvalChain(
         throw readable(e);
       }
     },
-    addClaim: (identity, signature) =>
-      write(identity, identityAbi, "addClaim", [
-        KYC_TOPIC,
-        ECDSA_SCHEME,
-        d.kycIssuer,
-        signature,
-        CLAIM_DATA,
-        "",
-      ]),
-    register: (who, identity, country) =>
-      write(d.identityRegistry, identityRegistryAbi, "registerIdentity", [who, identity, country]),
+    async signApproval(r) {
+      try {
+        const typed = approvalTypedData(chainId, d.identityRegistry, r);
+        return await wallet.signTypedData({ account, ...typed });
+      } catch (e) {
+        throw readable(e);
+      }
+    },
+    addClaim: (identity, signature, onSent) =>
+      write(
+        identity,
+        identityAbi,
+        "addClaim",
+        [KYC_TOPIC, ECDSA_SCHEME, d.kycIssuer, signature, CLAIM_DATA, ""],
+        onSent,
+      ),
+    register: (who, identity, country, onSent) =>
+      write(
+        d.identityRegistry,
+        identityRegistryAbi,
+        "registerIdentity",
+        [who, identity, country],
+        onSent,
+      ),
   };
 }

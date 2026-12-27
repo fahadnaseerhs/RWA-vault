@@ -18,17 +18,10 @@
  * Does NOT accept `--seq` or `--reserve` on `sign`: the slip book owns `seq` and fine grams
  * are computed from `--gross` and `--fineness`, rounded DOWN (T0.7 §6).
  */
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, relative, resolve } from "node:path";
+import { resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
-import {
-  MAX_ASSET_ID_LENGTH,
-  PATTERNS,
-  assetRegistryAbi,
-  custodianAttestationSourceAbi,
-} from "@rwa-vault/types";
-import { createPublicClient, http, keccak256, parseAbiItem, toHex } from "viem";
 import {
   OnboardError,
   REPO_ROOT,
@@ -39,65 +32,32 @@ import {
   parseAttestation,
   readCustodianKey,
   rpc,
-  signFixtureAttestation,
   verifyAttestation,
 } from "../onboard/lib.mjs";
 import {
   CustodianError,
   EXIT,
   SIMULATED_CUSTODIAN_BANNER,
-  appendBookEntry,
-  ZERO_HASH,
   bookPath,
   computeFineReserve,
   readAndVerifyBook,
   rebuildBookFromEvents,
   reconcileBookWithChain,
 } from "./book.mjs";
-import { acquireBookLock } from "./book-lock.mjs";
+import {
+  acknowledgeSlip,
+  assertOutsideRepo,
+  assertValidAssetRef,
+  createKey,
+  fetchAttestationLogs,
+  isLotKnown,
+  keyFiles,
+  readChainState,
+  reserveNumber,
+  signReserved,
+  voidSlip,
+} from "./engine.mjs";
 import { withRpc } from "./rpc-errors.mjs";
-
-const ML_DSA_65_PUB_BYTES = 1952;
-const ML_DSA_65_PRIV_BYTES = 4032;
-const ASSET_ID_RE = new RegExp(PATTERNS.assetId, "u");
-const ATTESTATION_SUBMITTED_EVENT = parseAbiItem(
-  "event AttestationSubmitted(bytes32 indexed assetId, uint64 seq, uint256 reserve, uint64 valuationTs, bytes32 envelopeHash, address indexed submitter)",
-);
-export const MAX_LOG_BLOCK_RANGE = 10_000_000n;
-
-/**
- * Resolves the real path of `target`, walking up to the nearest existing ancestor so symlinks
- * or junctions pointing into the repo are caught even when `target` does not exist yet.
- */
-function resolveReal(target) {
-  let cur = resolve(target);
-  const tail = [];
-  while (!existsSync(cur)) {
-    const parent = dirname(cur);
-    if (parent === cur) break;
-    tail.unshift(cur.slice(parent.length).replace(/^[\\/]+/, ""));
-    cur = parent;
-  }
-  const base = existsSync(cur) ? realpathSync(cur) : cur;
-  return tail.length > 0 ? resolve(base, ...tail) : base;
-}
-
-/**
- * Throws `KeyPathInsideRepo` if `targetPath` is inside or equal to `repoRoot` (AC-T8-2).
- */
-export function assertOutsideRepo(targetPath, repoRoot = REPO_ROOT) {
-  const norm = (p) => (process.platform === "win32" ? p.toLowerCase() : p);
-  const realTarget = norm(resolveReal(targetPath));
-  const realRepo = norm(resolveReal(repoRoot));
-  const rel = relative(realRepo, realTarget);
-  if (rel === "" || (!rel.startsWith("..") && !isAbsolute(rel))) {
-    throw new CustodianError(
-      "KeyPathInsideRepo",
-      EXIT.KEY,
-      `custodian key path (${targetPath}) must be outside the git repository (${repoRoot})`,
-    );
-  }
-}
 
 function defaultCustodianDir(env) {
   return resolve(env.M3_CUSTODIAN_DIR ?? resolve(homedir(), ".qora-custodian"));
@@ -153,40 +113,6 @@ function parseFlags(argv, { value = [], bool = [] } = {}) {
   return { flags, positionals };
 }
 
-async function assertContractDeployed(client, address, name, chainId) {
-  const code = await client.getCode({ address });
-  if (!code || code === "0x") {
-    throw new CustodianError(
-      "DeploymentNotOnChain",
-      EXIT.CHAIN,
-      `${name} (${address}) has no code on chain ${chainId}; redeploy or pass the right --deployments file`,
-    );
-  }
-}
-
-export async function fetchAttestationLogs(
-  client,
-  address,
-  assetId,
-  fromBlock,
-  toBlock,
-  maxRange = MAX_LOG_BLOCK_RANGE,
-) {
-  const logs = [];
-  for (let start = fromBlock; start <= toBlock; start += maxRange) {
-    const end = start + maxRange - 1n < toBlock ? start + maxRange - 1n : toBlock;
-    const chunk = await client.getLogs({
-      address,
-      event: ATTESTATION_SUBMITTED_EVENT,
-      args: { assetId },
-      fromBlock: start,
-      toBlock: end,
-    });
-    logs.push(...chunk);
-  }
-  return logs;
-}
-
 function rejectForbiddenSignFlags(argv) {
   for (const arg of argv) {
     if (
@@ -203,127 +129,6 @@ function rejectForbiddenSignFlags(argv) {
       );
     }
   }
-}
-
-function assertValidAssetRef(assetRef) {
-  if (
-    typeof assetRef !== "string" ||
-    assetRef.length === 0 ||
-    assetRef.length > MAX_ASSET_ID_LENGTH ||
-    !ASSET_ID_RE.test(assetRef)
-  ) {
-    throw new CustodianError(
-      "InvalidAssetId",
-      EXIT.INPUT,
-      `asset "${assetRef}" must match ${PATTERNS.assetId} and be at most ${MAX_ASSET_ID_LENGTH} characters`,
-    );
-  }
-}
-
-function readDeployment(deploymentsFlag, contractsDir, chainId) {
-  const p = deploymentsFlag
-    ? resolve(deploymentsFlag)
-    : resolve(contractsDir, "deployments", `${chainId}.json`);
-  if (!existsSync(p)) {
-    throw new CustodianError(
-      "DeploymentMissing",
-      EXIT.CHAIN,
-      `no deployment file found at ${p} for chain ${chainId}`,
-    );
-  }
-  return JSON.parse(readFileSync(p, "utf8"));
-}
-
-function readChainState(rpcUrl, deploymentsFlag, contractsDir, assetId) {
-  return withRpc(rpcUrl, () => fetchChainState(rpcUrl, deploymentsFlag, contractsDir, assetId));
-}
-
-async function fetchChainState(rpcUrl, deploymentsFlag, contractsDir, assetId) {
-  const chainId = Number(await rpc(rpcUrl, "eth_chainId"));
-  const block = await rpc(rpcUrl, "eth_getBlockByNumber", ["latest", false]);
-  const chainNow = Number(BigInt(block.timestamp));
-  const latestBlock = BigInt(block.number);
-  const dep = readDeployment(deploymentsFlag, contractsDir, chainId);
-  const client = createPublicClient({ transport: http(rpcUrl) });
-
-  await Promise.all([
-    assertContractDeployed(client, dep.assetRegistry, "AssetRegistry", chainId),
-    assertContractDeployed(client, dep.attestationSource, "CustodianAttestationSource", chainId),
-  ]);
-
-  const [state, registrySeq, registryReserve, sourceLatest, sourceEnvelopeHash] = await Promise.all(
-    [
-      client.readContract({
-        address: dep.assetRegistry,
-        abi: assetRegistryAbi,
-        functionName: "stateOf",
-        args: [assetId],
-      }),
-      client.readContract({
-        address: dep.assetRegistry,
-        abi: assetRegistryAbi,
-        functionName: "lastSequenceOf",
-        args: [assetId],
-      }),
-      client.readContract({
-        address: dep.assetRegistry,
-        abi: assetRegistryAbi,
-        functionName: "reserveOf",
-        args: [assetId],
-      }),
-      client.readContract({
-        address: dep.attestationSource,
-        abi: custodianAttestationSourceAbi,
-        functionName: "latest",
-        args: [assetId],
-      }),
-      client.readContract({
-        address: dep.attestationSource,
-        abi: custodianAttestationSourceAbi,
-        functionName: "envelopeHashOf",
-        args: [assetId],
-      }),
-    ],
-  );
-
-  return {
-    chainId,
-    chainNow,
-    latestBlock,
-    dep,
-    client,
-    state: Number(state),
-    registrySeq: Number(registrySeq),
-    registryReserve: BigInt(registryReserve),
-    sourceSeq: Number(sourceLatest.seq),
-    sourceReserve: BigInt(sourceLatest.reserve),
-    sourceValuationTs: Number(sourceLatest.valuationTs),
-    sourceEnvelopeHash,
-  };
-}
-
-function isLotKnown(dir, assetRef, chainState, book, lotFile) {
-  if (chainState.state !== 0) return true;
-  if (book.exists && book.entries.length > 0) return true;
-  const lotsPath = resolve(dir, "lots.json");
-  if (existsSync(lotsPath)) {
-    const lots = JSON.parse(readFileSync(lotsPath, "utf8"));
-    if (Array.isArray(lots) && lots.includes(assetRef)) return true;
-  }
-  if (lotFile) {
-    const p = resolve(lotFile);
-    if (!existsSync(p)) {
-      throw new CustodianError("LotFileMissing", EXIT.INPUT, `lot file not found: ${p}`);
-    }
-    const parsed = JSON.parse(readFileSync(p, "utf8"));
-    if (parsed.assetId === assetRef) return true;
-    throw new CustodianError(
-      "UnknownAsset",
-      EXIT.INPUT,
-      `lot file assetId "${parsed.assetId}" does not match --asset "${assetRef}"`,
-    );
-  }
-  return false;
 }
 
 /**
@@ -346,48 +151,7 @@ function openPrompt() {
 async function cmdKeygen(argv, env) {
   const { flags } = parseFlags(argv, { value: ["dir"] });
   const dir = flags.dir ? resolve(flags.dir) : defaultCustodianDir(env);
-  assertOutsideRepo(dir);
-
-  const keyPath = resolve(dir, "custodian.mldsa65.key");
-  const pubPath = resolve(dir, "custodian.mldsa65.pub");
-  const cfgPath = resolve(dir, "custodian.json");
-  if (existsSync(keyPath) || existsSync(pubPath)) {
-    throw new CustodianError(
-      "KeyAlreadyExists",
-      EXIT.KEY,
-      `custodian key already exists in ${dir}; refusing to overwrite`,
-    );
-  }
-
-  const addon = loadAddon(env.PQ_CORE_ADDON);
-  const kp = await addon.keygen("ml-dsa-65");
-  if (
-    kp.publicKey.length !== ML_DSA_65_PUB_BYTES ||
-    kp.privateKey.length !== ML_DSA_65_PRIV_BYTES
-  ) {
-    throw new CustodianError(
-      "UnexpectedKeySize",
-      EXIT.KEY,
-      `expected ML-DSA-65 sizes (${ML_DSA_65_PUB_BYTES}/${ML_DSA_65_PRIV_BYTES}), got ${kp.publicKey.length}/${kp.privateKey.length}`,
-    );
-  }
-
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(keyPath, kp.privateKey, { mode: 0o600 });
-  writeFileSync(pubPath, kp.publicKey);
-  const hash = keccak256(kp.publicKey);
-  writeFileSync(
-    cfgPath,
-    JSON.stringify(
-      {
-        algorithm: "ML-DSA-65",
-        custodianKeyHash: hash,
-        note: "MS1 simulated custodian key",
-      },
-      null,
-      2,
-    ) + "\n",
-  );
+  const { pubPath, cfgPath, hash } = await createKey(dir, loadAddon(env.PQ_CORE_ADDON));
 
   console.log(`public key:       ${pubPath}`);
   console.log(`custodian config: ${cfgPath}`);
@@ -431,7 +195,7 @@ async function cmdSign(argv, env) {
 
   const dir = flags.dir ? resolve(flags.dir) : defaultCustodianDir(env);
   assertOutsideRepo(dir);
-  const keyPath = resolve(dir, "custodian.mldsa65.key");
+  const { keyPath } = keyFiles(dir);
   if (!existsSync(keyPath)) {
     throw new CustodianError(
       "KeyMissing",
@@ -504,44 +268,23 @@ async function cmdSign(argv, env) {
         console.log("Aborted; nothing was signed or written.");
         return EXIT.ABORTED;
       }
-      // The lock covers one look at the book and the chain and one line, never the question above.
-      const lock = acquireBookLock(bPath);
-      try {
-        const nowBook = readAndVerifyBook(bPath, assetRef);
-        const nowChain = await readChainState(rpcUrl, flags.deployments, contractsDir, assetId);
-        const now = reconcileBookWithChain(nowBook, nowChain, { startedAt: first.B });
-        if (!now.canSign) {
-          throw new CustodianError(now.status, EXIT.BOOK, now.reason);
-        }
-        refuseExistingEnvelope(now.nextSeq);
-        if (now.nextSeq !== shown.seq || nowChain.chainId !== shown.chainId) {
+      const taken = await reserveNumber({
+        bPath,
+        assetRef,
+        reserve,
+        shown,
+        startedAt: first.B,
+        readChain: () => readChainState(rpcUrl, flags.deployments, contractsDir, assetId),
+        refuseExisting: refuseExistingEnvelope,
+        acceptNew: !prompt, // otherwise the person is asked again
+        onChange(now, nowChain) {
           console.log(
             `Slip ${shown.seq} is no longer the next one; the next number is ${now.nextSeq}.`,
           );
           printSummary(now, nowChain);
-          shown = {
-            seq: now.nextSeq,
-            chainId: nowChain.chainId,
-            valuationTs: nowChain.chainNow,
-          };
-          if (prompt) continue; // releases the lock, then asks again
-        }
-        appendBookEntry(
-          bPath,
-          {
-            seq: shown.seq,
-            reserve: reserve.toString(),
-            valuationTs: shown.valuationTs,
-            envelopeHash: ZERO_HASH,
-            status: "reserved",
-          },
-          assetRef,
-          lock,
-        );
-        reserved = true;
-      } finally {
-        lock.release();
-      }
+        },
+      });
+      ({ reserved, shown } = taken);
     }
   } finally {
     prompt?.close();
@@ -549,49 +292,15 @@ async function cmdSign(argv, env) {
 
   const { seq: nextSeq, valuationTs } = shown;
   const outPath = envelopePath(nextSeq);
-  let att;
-  try {
-    att = await signFixtureAttestation({
-      addon,
-      privateKey,
-      chainId: shown.chainId,
-      assetRef,
-      reserve: reserve.toString(),
-      seq: nextSeq,
-      valuationTs,
-    });
-  } catch (e) {
-    throw new CustodianError(
-      "SigningFailed",
-      EXIT.KEY,
-      `seq ${nextSeq} was reserved but could not be signed; void it before signing again: ${e.message}`,
-    );
-  }
-  const attBytes = Buffer.from(JSON.stringify(att, null, 2) + "\n", "utf8");
-  const envelopeHash = keccak256(toHex(attBytes));
-
-  appendBookEntry(
+  const { envelopeHash } = await signReserved({
+    addon,
+    privateKey,
     bPath,
-    {
-      seq: nextSeq,
-      reserve: reserve.toString(),
-      valuationTs,
-      envelopeHash,
-      status: "signed",
-    },
     assetRef,
-  );
-
-  try {
-    mkdirSync(dirname(outPath), { recursive: true });
-    writeFileSync(outPath, attBytes, { flag: "wx" });
-  } catch (e) {
-    throw new CustodianError(
-      "EnvelopeWriteFailed",
-      EXIT.INPUT,
-      `failed to write envelope ${outPath} (seq ${nextSeq} was recorded in the slip book; void it before signing again): ${e.message}`,
-    );
-  }
+    reserve,
+    shown,
+    outPath,
+  });
 
   console.log("--- SIGNED RECEIPT ---");
   console.log(`envelope:         ${outPath}`);
@@ -623,64 +332,21 @@ async function cmdVoid(argv, env) {
   }
   const dir = flags.dir ? resolve(flags.dir) : defaultCustodianDir(env);
   const bPath = bookPath(dir, assetRef);
-  const lock = acquireBookLock(bPath);
-  try {
-    const rec = requireSlip(readAndVerifyBook(bPath, assetRef), seq, bPath);
-    if (rec.latestStatus !== "signed" && rec.latestStatus !== "reserved") {
-      throw new CustodianError(
-        "CannotVoidSlip",
-        EXIT.BOOK,
-        `seq ${seq} has status "${rec.latestStatus}"; only an unposted "signed" slip or a "reserved" number can be voided`,
-      );
-    }
-    const chain = await readChainState(
-      flags["rpc-url"] ?? env.M3_RPC_URL ?? "http://127.0.0.1:8545",
-      flags.deployments,
-      defaultContractsDir(env),
-      assetIdOf(assetRef),
-    );
-    if (Math.max(chain.sourceSeq, chain.registrySeq) >= seq) {
-      throw new CustodianError(
-        "CannotVoidSlip",
-        EXIT.BOOK,
-        `chain is already at or past seq ${seq} (source=${chain.sourceSeq}, registry=${chain.registrySeq})`,
-      );
-    }
-    appendStatus(bPath, rec, "void", flags.reason, lock);
-  } finally {
-    lock.release();
-  }
+  await voidSlip({
+    bPath,
+    assetRef,
+    seq,
+    reason: flags.reason,
+    readChain: () =>
+      readChainState(
+        flags["rpc-url"] ?? env.M3_RPC_URL ?? "http://127.0.0.1:8545",
+        flags.deployments,
+        defaultContractsDir(env),
+        assetIdOf(assetRef),
+      ),
+  });
   console.log(`voided seq ${seq} for ${assetRef} in ${bPath} (the number will not be reused)`);
   return EXIT.OK;
-}
-
-function requireSlip(book, seq, bPath) {
-  const rec = book.bySeq.get(seq);
-  if (!rec) {
-    throw new CustodianError(
-      "UnknownSequence",
-      EXIT.BOOK,
-      `seq ${seq} is not in slip book ${bPath}`,
-    );
-  }
-  return rec;
-}
-
-/** A new line for the slip `rec` that changes only its status. */
-function appendStatus(bPath, rec, status, reason, lock) {
-  appendBookEntry(
-    bPath,
-    {
-      seq: rec.seq,
-      reserve: rec.reserve,
-      valuationTs: rec.valuationTs,
-      envelopeHash: rec.envelopeHash,
-      status,
-      ...(reason ? { reason: String(reason) } : {}),
-    },
-    rec.assetRef,
-    lock,
-  );
 }
 
 /** Q35, AC-T8-12: records that a person has looked at a cancelled slip that is on chain. */
@@ -703,29 +369,20 @@ async function cmdAck(argv, env) {
   }
   const dir = flags.dir ? resolve(flags.dir) : defaultCustodianDir(env);
   const bPath = bookPath(dir, assetRef);
-  const lock = acquireBookLock(bPath);
-  try {
-    const book = readAndVerifyBook(bPath, assetRef);
-    const rec = requireSlip(book, seq, bPath);
-    const chain = await readChainState(
-      flags["rpc-url"] ?? env.M3_RPC_URL ?? "http://127.0.0.1:8545",
-      flags.deployments,
-      defaultContractsDir(env),
-      assetIdOf(assetRef),
-    );
-    const state = reconcileBookWithChain(book, chain);
-    if (state.status !== "VOID_SLIP_ON_CHAIN" || state.voidSeq !== seq) {
-      throw new CustodianError(
-        "NothingToAcknowledge",
-        EXIT.BOOK,
-        `seq ${seq} is not a void slip that the chain holds as its latest (book status "${rec.latestStatus}", check: ${state.status}); nothing was written`,
-      );
-    }
-    console.log(state.reason);
-    appendStatus(bPath, rec, "acknowledged", flags.reason, lock);
-  } finally {
-    lock.release();
-  }
+  await acknowledgeSlip({
+    bPath,
+    assetRef,
+    seq,
+    reason: flags.reason,
+    onState: (state) => console.log(state.reason),
+    readChain: () =>
+      readChainState(
+        flags["rpc-url"] ?? env.M3_RPC_URL ?? "http://127.0.0.1:8545",
+        flags.deployments,
+        defaultContractsDir(env),
+        assetIdOf(assetRef),
+      ),
+  });
   console.log(
     `acknowledged seq ${seq} for ${assetRef} in ${bPath}. Now weigh the lot and sign the next slip with the true weight.`,
   );

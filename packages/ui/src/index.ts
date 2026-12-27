@@ -1,6 +1,6 @@
 /**
  * @module @rwa-vault/ui
- * @description The look of every QORA screen (vault: Screen Design Guide). Apps import the
+ * @description The look of every Moonlight screen (vault: Screen Design Guide). Apps import the
  * components from here and the styles once, in their entry file:
  *
  *   import "@rwa-vault/ui/styles.css";
@@ -10,6 +10,8 @@
  */
 export * from "./components.js";
 export * from "./dialog.js";
+export * from "./focus.js";
 export * from "./format.js";
 export * from "./grain-bar.js";
 export * from "./grains.js";
+export * from "./moon.js";

@@ -5,7 +5,7 @@ tasks: [T3, T5, T6, T7, T8]
 status: active work order
 from: Researcher
 to: Coder
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 # ⌨️ Coder Work Order — all remaining Module 3 code, except the demo
 
@@ -114,14 +114,16 @@ Fahad ruled that no person uses a command line ([[Questions/Q32 - Is the custodi
 
 | # | Build | May start |
 |---|---|---|
-| **19b** | `packages/ui` from the [[Screen Design Guide]]; existing console restyled with it | after batch 4 |
-| **20** | S6 public gold registry page, then **stop for Fahad's approval of the look** (AC-UI-6) | built; **look approved by Fahad 2026-12-27** |
-| **20b** | **First:** make `packages/pq-core/src/wasm.ts` load in a browser as well as in Node. Done when the console builds, and step 2 checks a real slip in a real browser without a stand-in; all `pq-core` tests still pass | now |
+| **19b** | `packages/ui` from the [[Screen Design Guide]]; existing console restyled with it | ✅ closed 2026-12-27 |
+| **20** | S6 public gold registry page, then **stop for Fahad's approval of the look** (AC-UI-6) | ✅ closed 2026-12-27; look approved by Fahad |
+| **20b** | **First:** make `packages/pq-core/src/wasm.ts` load in a browser as well as in Node. Done when the console builds, and step 2 checks a real slip in a real browser without a stand-in; all `pq-core` tests still pass | ✅ closed 2026-12-27 |
 | **20c** | **First now:** make GitHub's checks green. (1) `node` job: leave `pq-core` out of typecheck, build and test, as is done for `ops-console`; its WASM package is built only in `pq-wasm`. (2) `pq-conformance` job: build `@rwa-vault/types` before `pnpm pq:addon`. Done when every job of run `52001006595`'s workflow is green on a pull request | now |
-| **21** | S4 investor approval and the simulated slip ([[Specs/T5.3a - Investor Approval and Slip on Arbitrum\|T5.3a spec]]), S3 freeze, S2 checked on 421614 | after 20b |
-| **21b** | S7 Deploy screen ([[Specs/T5.4 - Deploy Screen Spec\|Deploy screen spec]]) | after 21 |
-| **22** | S1 custodian desk and its local signing program ([[Specs/T8.6 - Custodian Research and Desk Design\|T8.6 research]]) | after 21b |
-| **23** | S5 owner approvals, our own page; shares the signing code of S7 | after 21b |
+| **21** | S4 investor approval and the simulated slip ([[Specs/T5.3a - Investor Approval and Slip on Arbitrum\|T5.3a spec]]), S3 freeze, S2 checked on 421614 | ✅ closed 2026-12-27; the S2 fork check moves to T5.3b |
+| **21a** | Screen defects DBG-19 to DBG-25 and the "Register asset" preview, as ruled 2026-12-27 14:03 in Thread T7 | ✅ closed 2026-12-27 |
+| **21b** | S7 Deploy screen ([[Specs/T5.4 - Deploy Screen Spec\|Deploy screen spec]]) | ✅ closed 2026-12-27 |
+| **23a** | **First:** make the GitHub contract check green: fixed library paths, clean build, new ABI files. Details: [[Threads/Thread - T5 Wiring & Deployment\|Thread T5]], last HANDOFF | ✅ closed 2026-12-27 by Fahad's permission; GitHub run after his push still to come |
+| **22** | S1 custodian desk and its local signing program ([[Specs/T8.6 - Custodian Research and Desk Design\|T8.6 research]]) | **now** |
+| **23** | S5 owner approvals, our own page; shares the signing code of S7 | **now** |
 
 ## Checks before every handoff
 ```bash
@@ -137,7 +139,7 @@ Never run a bare `forge test`: it corrupts the gas snapshot.
 ## Rules
 1. Build what the spec says. Where it is silent, `ASK` in the thread; do not guess.
 2. Never tick a task. Only the 🧭 Researcher does, after checking.
-3. Do not commit or push until Fahad answers [[Questions/Q36 - When do we commit and push the Module 3 work|Q36]].
+3. Do not commit or push. Fahad does it himself ([[Questions/Q36 - When do we commit and push the Module 3 work|Q36]]).
 4. No keys in files, notes or output. No public network.
 
 ## Left out on purpose

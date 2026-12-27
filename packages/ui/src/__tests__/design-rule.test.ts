@@ -71,7 +71,7 @@ describe("AC-UI-1: colours and fonts live in packages/ui only", () => {
   });
 
   it.each([
-    "a { color: var(--q-gold); border-top: 1px solid var(--q-line); }",
+    "a { color: var(--q-silver); border-top: 1px solid var(--q-line); }",
     "a { background: transparent; color: inherit; }",
     "const lot = 'gold-lot-002';",
     '<a href="#lots">Lots</a>',

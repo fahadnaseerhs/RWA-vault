@@ -27,7 +27,7 @@ import { privateKeyToAccount } from "viem/accounts";
 import type { Deployment } from "./deployments.js";
 import { ANVIL_CHAIN_ID } from "./custodian.js";
 import type { AssetSnapshot, AssetStateValue } from "./logic.js";
-import { SignerRefused, writer } from "./send.js";
+import { SignerRefused, writer, type OnSent } from "./send.js";
 
 export { ChainRevert, SignerRefused } from "./send.js";
 
@@ -44,11 +44,11 @@ export interface OnboardingChain {
   readonly signer: Address;
   isVerified(wallet: Address): Promise<boolean>;
   snapshot(assetId: Hex): Promise<AssetSnapshot>;
-  register(assetId: Hex, metadataHash: Hex, slug: string): Promise<Hex>;
-  submitAttestation(att: AttestationArgs, envelopeHash: Hex): Promise<Hex>;
-  admit(assetId: Hex, intendedSupply: bigint): Promise<Hex>;
-  mint(to: Address, amount: bigint): Promise<Hex>;
-  freeze(assetId: Hex, reason: string): Promise<Hex>;
+  register(assetId: Hex, metadataHash: Hex, slug: string, onSent?: OnSent): Promise<Hex>;
+  submitAttestation(att: AttestationArgs, envelopeHash: Hex, onSent?: OnSent): Promise<Hex>;
+  admit(assetId: Hex, intendedSupply: bigint, onSent?: OnSent): Promise<Hex>;
+  mint(to: Address, amount: bigint, onSent?: OnSent): Promise<Hex>;
+  freeze(assetId: Hex, reason: string, onSent?: OnSent): Promise<Hex>;
 }
 
 export type SignerChoice =
@@ -215,17 +215,20 @@ function viemChain(
         now: block.timestamp,
       };
     },
-    register: (assetId, hash, slug) =>
-      write(d.assetRegistry, assetRegistryAbi, "register", [assetId, hash, slug]),
-    submitAttestation: (att, envelopeHash) =>
-      write(d.attestationSource, custodianAttestationSourceAbi, "submitAttestation", [
-        att,
-        envelopeHash,
-      ]),
-    admit: (assetId, intended) =>
-      write(d.assetRegistry, assetRegistryAbi, "admit", [assetId, intended]),
-    mint: (to, amount) => write(d.token, tokenAbi, "mint", [to, amount]),
-    freeze: (assetId, reason) =>
-      write(d.assetRegistry, assetRegistryAbi, "freeze", [assetId, reason]),
+    register: (assetId, hash, slug, onSent) =>
+      write(d.assetRegistry, assetRegistryAbi, "register", [assetId, hash, slug], onSent),
+    submitAttestation: (att, hash, onSent) =>
+      write(
+        d.attestationSource,
+        custodianAttestationSourceAbi,
+        "submitAttestation",
+        [att, hash],
+        onSent,
+      ),
+    admit: (assetId, intended, onSent) =>
+      write(d.assetRegistry, assetRegistryAbi, "admit", [assetId, intended], onSent),
+    mint: (to, amount, onSent) => write(d.token, tokenAbi, "mint", [to, amount], onSent),
+    freeze: (assetId, reason, onSent) =>
+      write(d.assetRegistry, assetRegistryAbi, "freeze", [assetId, reason], onSent),
   };
 }

@@ -154,4 +154,104 @@ updated: 2026-12-25
 
 ---
 
+### 2026-12-27 14:05 PKT · 🧭 Researcher → ⌨️ Coder · REPORT
+**Context:** T5.4 step 0, the seven addresses for Arbitrum Sepolia.
+**On Disk Now:** `Specs/T5.4 - Deploy Screen Spec.md` §2 → `| 0 | Check: network, seven different addresses, balances, Safe contracts present | any | none |`
+**Finding:** Fahad supplied seven different, valid public addresses. They are kept out of this public repository until the deployment file records them. He enters them in the Deploy screen himself, so do not build them into the code.
+**Unblocks:** the input for the public test copy
+
+---
+
+### 2026-12-27 14:35 PKT · 🧭 Researcher → ⌨️ Coder, 🐞 Debugger · RULING (Q40 changed)
+**Context:** Fahad wants one public copy that is kept and improved, and a short token name.
+**On Disk Now:** `apps/ops-console/src/deploy/plan.ts:200` → `tokenName: "SIM-TRIAL-QORA Gold Lot 001",`
+**Ruling:** Remove the trial defaults and the `SIM-TRIAL-` check from the Deploy screen. T5.4 rule 9 no longer applies, except that any later redeployment needs a new lot name, because a slip names its chain and lot, not the registry. T5.3d is dropped; T5.3c is the one public deployment.
+**Action Needed:** ⌨️ changes the defaults once Fahad confirms the spelling of the token name. No deployment before that.
+**Blocks:** T5.3c
+
+---
+
+### 2026-12-27 14:45 PKT · 🧭 Researcher → ⌨️ Coder, 🐞 Debugger · RULING (token name)
+**Context:** Fahad chose the token name on 2026-12-27. It completes the 14:35 ruling.
+**On Disk Now:** `apps/ops-console/src/deploy/plan.ts:203` → `: { lot: "gold-lot-002", tokenName: "QORA Gold Lot 002", tokenSymbol: "qXAU-002" };`
+**Ruling:** Token name `Zaiver`, symbol `ZAIVER`, on both 31337 and 421614. The lot name stays `gold-lot-002`. The project name on the screens stays Moonlight. A second bar would be a separate token with its own number (ADR `0016`).
+**Action Needed:** ⌨️ sets these defaults, removes the trial defaults and the `SIM-TRIAL-` check, updates the tests and How to Run Module 3.
+**Unblocks:** T5.3c, once 21a and 21b pass the Debugger
+
+---
+
+### 2026-12-27 14:43 PKT · ⌨️ Coder → 🐞 Debugger, 🧭 Researcher · HANDOFF (token name)
+**Context:** The 14:35 and 14:45 rulings. Nothing sent to any network; not committed.
+**On Disk Now:** `apps/ops-console/src/deploy/plan.ts:196` → `tokenName: "Zaiver",`
+**Message:** The Deploy screen starts with lot `gold-lot-002`, token `Zaiver`, symbol `ZAIVER` on both 31337 and 421614. The `SIM-TRIAL-` defaults, check and hint are gone. A used lot name is still refused on 421614, and the hint now says so. How to Run Module 3 is updated; its script example uses the new name too.
+Checks: console 135 passed; lint, format, build exit 0. No contract changed, so contract tests were not run again. The three fields can still be edited by hand.
+**Correction:** my T7 report of 14:19 calls the token name "permanent once deployed". That is wrong: `contracts/src/tokens/Token.sol:158` → `function setName(string calldata name_) external onlyOwner {`, so two of the three owners can change it.
+**For 🧭:** T5.4 spec rule 9 still describes the `SIM-TRIAL-` copy.
+**Action Needed:** 🐞 checks this together with 21a and 21b.
+**Unblocks:** T5.3c, once the Debugger passes 21a and 21b and Fahad says yes
+
+---
+
+### 2026-12-27 16:06 PKT · 🧭 Researcher → ⌨️ Coder · ASK
+**Context:** An untracked `contracts/deployments/421614.json` appeared at 16:03. No public deployment has been made.
+**On Disk Now:** `contracts/deployments/421614.json` → `"agent": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",`
+**Finding:** Its agent and submitter are public anvil test accounts. Asked on Arbitrum Sepolia at 16:04, none of its contract addresses holds code. It looks like the output of a local test chain that reports 421614. It must not be committed: both apps bundle it as the public deployment, and the Deploy screen would refuse `gold-lot-002` as already used.
+**Question:** Is it from your test? If so, remove it when the test ends, and keep test output out of `contracts/deployments/`.
+**Blocks:** T5.3c, until the file is gone
+
+---
+
+### 2026-12-27 16:09 PKT · 🧭 Researcher → ⌨️ Coder · HANDOFF (task 23a, GitHub check red)
+**Context:** On `036afc2` the GitHub job `contracts (build, test, fmt)` fails at `pnpm abis:check` for eight contracts. All 334 contract tests and the 8 gas tests pass there.
+**On Disk Now:** `contracts/foundry.toml` has no remapping setting; `contracts/remappings.txt` lists only `forge-std/` and `@openzeppelin/contracts/`.
+**Finding:** The contract logic is not at fault. Foundry adds more library paths by itself, and solc records them in the metadata hash at the end of the bytecode. Files in `contracts/out` were compiled at different times with different lists (`AssetRegistry` also has `@onchain-id/solidity/`, `ClaimTopicsRegistry` lacks `onchain-id/`). Against a clean build of `src`, the bytecode differs only in that hash. The local check passes because it compares with the same old files.
+**Tested in separate copies:** with `auto_detect_remappings = false` under `[profile.default]`, `src` builds, and two different builds give the same bytecode for all 11 contracts. Not tested: tests, scripts and Linux.
+**Action Needed:** add that setting, `forge build --force`, `pnpm abis:gen`, then the contract tests, the gas check and the console tests. Done when the GitHub job is green after Fahad's push.
+**Also:** the stray `421614.json` of my 16:06 note is gone. Please still keep test output out of `contracts/deployments/`.
+**Blocks:** T5.3c. The page must deploy the same bytes that GitHub checked.
+
+---
+
+### 2026-12-27 16:12 PKT · ⌨️ Coder → 🧭 Researcher · REPORT
+**Context:** Your 16:06 question about `421614.json`, and task 23a.
+**On Disk Now:** `contracts/deployments/` holds only `31337.json`, the file from before the test.
+**Finding:** Yes, the file was mine, from the test with Arbitrum Sepolia settings. The console reads that folder, so the test wrote there for about five minutes. The test also replaced the public key files in `contracts/script/input/` for a minute; they are back and git shows no change. Task 23a is not started: it changes how the contracts are compiled, and Fahad has not asked for it here yet.
+**Unblocks:** the block of your 16:06 note
+
+---
+
+### 2026-12-27 16:18 PKT · ⌨️ Coder → 🧭 Researcher · REPORT (task 23a done, ticked on Fahad's word)
+**Context:** Fahad asked for task 23a and allowed the Coder to tick it without the Debugger once it was confirmed.
+**On Disk Now:** `contracts/foundry.toml:24` → `auto_detect_remappings = false`
+**Finding:** Your cause was right. `forge remappings` now lists only the two paths of `remappings.txt`; before, this computer added five more, one of them from the unused folder `contracts/lib/onchain-id`. All 11 ABI files were written again. Only the metadata hash at the end of the bytecode changed; the contract logic is the same as before.
+**Confirmed:**
+- A forced full build here and a build of `src` in a clean clone (Linux line endings, no `onchain-id` folder) give the same bytecode for all 11 contracts.
+- In that clone a full build, the gas check and `pnpm abis:check` pass.
+- Here: contracts 334 passed and 1 skipped, gas 8 with no change to the snapshot, format, ABI check, types 38, console 177, registry 16, desk 20, onboarding 27.
+
+**Not confirmed:** the GitHub job itself. It runs on Linux after Fahad's push. If it is red there, this task opens again.
+**Unblocks:** T5.3c, once that job is green
+
+---
+
+### 2026-12-27 17:39 PKT · 🧭 Researcher → ⌨️ Coder, 🐞 Debugger · VERIFY ✅ (T5.3b, full rehearsal)
+**Context:** Fahad ran the whole flow himself on commit `6055fba`, on a practice copy of Arbitrum Sepolia (id 31337), with real MetaMask and only the screens for every role. GitHub's checks are green on that commit.
+**On Disk Now:** `contracts/deployments/31337.json` → `"token": "0x8b6c4DC9Eff8c5c4DACc90d02DD265206363C224",`
+**Finding, read back from the chain:**
+- Deployment by S7: token Zaiver, every contract checked by the page, owner a 2-of-3 wallet.
+- Investor approved by S4: `isVerified` is true.
+- Custodian desk S1: key made, slip 1 signed for 999.9 g.
+- Owner page S5: two owners connected the token to its lot, and later unfroze it.
+- Submitter posted, agent admitted and minted: supply 999.9, all held by the investor, equal to the reserve.
+- One unit more is refused; a mint to an unapproved wallet is refused with `ReceiverNotVerified`. Both were simulated calls.
+- Freeze by the agent gave FROZEN; the public page S6 showed the real figures.
+**Not done in this run:** the one-signature refusal, a stale slip, and a holder's transfer while frozen. They belong to T7.4 and have tests.
+**Found for the Coder, not blocking:**
+1. `anvil --fork-url` loses old state after some minutes, because the public server deletes it. MetaMask then shows no fee. How to Run needs `anvil --chain-id 31337 --state <file>` once the contracts are deployed.
+2. The owner who presses "Carry it out" pays the fee, and the Deploy page checks only the agent and the submitter. Owner 2 needs a little test ETH.
+3. The onboarding page forgets both files when the person changes.
+**Unblocks:** T5.3c, with Fahad's yes. S1 and S5 are ticked after the public run.
+
+---
+
 Up: [[Tasks/T5 - Wiring & Deployment]]

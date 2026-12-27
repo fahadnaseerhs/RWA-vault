@@ -2,12 +2,22 @@ import { Button, Field } from "@rwa-vault/ui";
 import { useState } from "react";
 import type { EIP1193Provider, Hex } from "viem";
 import type { SignerChoice } from "../onboarding/chain.js";
+import { SignerRefused } from "../onboarding/send.js";
 import { Problem } from "./common.js";
 
 declare global {
   interface Window {
     ethereum?: EIP1193Provider;
   }
+}
+
+/** Never the library's own text: it repeats the RPC address, and any key in it (DBG-22). */
+function sentence(e: unknown, kind: SignerChoice["kind"]): string {
+  if (e instanceof SignerRefused) return e.message;
+  if ((e as { code?: number })?.code === 4001) return "You refused this in the wallet.";
+  return kind === "injected"
+    ? "The wallet or its network did not answer. Open the wallet, check the network, then try again."
+    : "No chain answered at this RPC URL. Check the address, and that the practice chain is running.";
 }
 
 /** One browser wallet button, and the test keys of the practice chain. */
@@ -29,7 +39,7 @@ export function Connect({
     try {
       await onChoice(choice);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(sentence(e, choice.kind));
     }
   };
   return (

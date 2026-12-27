@@ -38,16 +38,14 @@ None.
 
 | Task / Feature | Active Agent & State | Current File / Focus | Active Discussion Thread |
 |---|---|---|---|
-| **T7.1 Test gate** | 👤 Fahad: commit and push | Verified locally; needs green GitHub checks | [[Module 3 - Registry & Compliance/Threads/Thread - T7 Acceptance & MS1 Readiness\|Thread T7]] |
-| **Module 3 screens (T6.4, T5.4)** | ⌨️ Coder | Work order batch 6 | [[Module 3 - Registry & Compliance/Threads/Thread - T5 Wiring & Deployment\|Thread T5]] |
-| **T8.3 Custodian screen** | ⌨️ Coder, after the Deploy screen | screen S1 | [[Module 3 - Registry & Compliance/Threads/Thread - T8 Custodian Attestation Portal\|Thread T8]] |
+| **T9 connected dashboard** | ⌨️ Coder, when Fahad says start | [[Module 3 - Registry & Compliance/Specs/T9 - Connected Dashboard Research\|Research]] | [[Module 3 - Registry & Compliance/Threads/Thread - T9 Connected Dashboard\|Thread T9]] |
 
 ---
 
 ## 📋 Open Actions for Fahad
-1. Create the three owner keys for the version 1 demonstration and share only their public addresses (Q31).
-1. Do the self-run of [[How to Run Module 3]] once the Debugger's high defects are fixed (Q22).
-2. Merge the vault-standardization PR (it now carries the local code work, Q20).
+1. Commit and push the closing notes of Module 3, and merge its pull request.
+2. Say when the Coder may start T9.
+3. After T9: public deployment (T5.3c), then accept the decision records (T7.3).
 
 ---
 

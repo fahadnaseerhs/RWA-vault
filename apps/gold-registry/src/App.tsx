@@ -55,7 +55,7 @@ export function App({
   });
   return (
     <div className="registry">
-      <Page network={networkLine(deployment?.chainId)} title="Gold registry">
+      <Page network={networkLine(deployment?.chainId)} title="Gold registry" moon>
         {!deployment ? (
           <Notice>No gold registry has been deployed on this network yet.</Notice>
         ) : q.data ? (
@@ -86,7 +86,14 @@ export function App({
   );
 }
 
-const fromHash = () => decodeURIComponent(location.hash.slice(1));
+/** The lot named in the address; a damaged address names none. */
+function fromHash(): string {
+  try {
+    return decodeURIComponent(location.hash.slice(1));
+  } catch {
+    return "";
+  }
+}
 
 function Lots({ reading, deployment }: { reading: Reading; deployment: Deployment }) {
   const [wanted, setWanted] = useState(fromHash);

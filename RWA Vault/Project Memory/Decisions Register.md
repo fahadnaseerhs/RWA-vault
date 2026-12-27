@@ -9,14 +9,9 @@ updated: 2026-12-25
 > Precedence when anything disagrees: **code → ADR → decision note → this register**. New decisions use
 > [[_Templates/Template - Decision|Template - Decision]].
 
-## ⏳ Open (6)
+## ⏳ Open (1)
 | ID | Question | Note |
 |---|---|---|
-| M1-Q09 | Do we time native benchmarks with criterion or our own small harness? | [[Q09 - Do we time native benchmarks with criterion or our own harness]] |
-| M1-Q10 | How do we get accurate timing in the browser? | [[Q10 - How do we get accurate timing in the browser]] |
-| M1-Q11 | How do we detect a 25% slowdown when GitHub may change the CPU? | [[Q11 - How do we detect a 25 percent slowdown in CI]] |
-| M1-Q12 | Is T5 done if Falcon signing takes longer than 500 ms on the phone? | [[Q12 - Is T5 done if Falcon signing misses 500 ms on the phone]] |
-| M1-Q13 | Which fields and RAM sizes identify a benchmark machine? | [[Q13 - How is a benchmark machine fingerprinted]] |
 | M1-Q14 | Which workstation is D2 and which Android phone is A1? | [[Q14 - Which machines are the fixed benchmark references]] |
 
 ## ⏸️ Deferred (1)
@@ -34,6 +29,11 @@ updated: 2026-12-25
 | M1-Q06 | A — compare hashes with PQClean's published nistkat-sha256 (2026-12-25) — [[Q06 - What replaces the missing PQClean rsp files]] | `0032` |
 | M1-Q07 | A — compare only what is repeatable, with the library unmodified (2026-12-25) — [[Q07 - What must the second-opinion library match]] | `0032` |
 | M1-Q08 | A — structure only in T4; signature verification in T6 (2026-12-25) — [[Q08 - What does Foundry check for Falcon before T6]] | none |
+| M1-Q09 | A — our own timing harness, one timing per operation (2026-12-27) — [[Q09 - Do we time native benchmarks with criterion or our own harness]] | `0033` |
+| M1-Q10 | A — isolated page, with the timer step recorded (2026-12-27) — [[Q10 - How do we get accurate timing in the browser]] | none |
+| M1-Q11 | A — base and new commit measured in one job, on one machine (2026-12-27) — [[Q11 - How do we detect a 25 percent slowdown in CI]] | `0033` |
+| M1-Q12 | A — done when measured and labelled met or breached (2026-12-27) — [[Q12 - Is T5 done if Falcon signing misses 500 ms on the phone]] | none |
+| M1-Q13 | A — the fingerprint definition in the T5 spec (2026-12-27) — [[Q13 - How is a benchmark machine fingerprinted]] | `0033` |
 | M3-Q01…Q16 | See [[Decisions Log|M3 Decisions Log]] (one row each) | `0012`–`0019`, `0025`, `0026` |
 | M3-Q17 | 4 clauses + one custodian signer for MS1; insurer in Phase 2 (2026-10-28) — [[Q17 - Does the insurer co-sign at MS1, or after it]] | `0017` |
 | M3-Q18 | Clause 1 verified off-chain for MS1; Tier 1 submitter; envelope hash anchored (2026-10-28) — [[Q18 - Where is the ML-DSA-65 signature checked for MS1]] | `0027` |
@@ -65,7 +65,8 @@ updated: 2026-12-25
 | M3-Q37 | B — Signed transparency log with independent witnesses, production protocol (2026-12-25) — [[Q37 - How is the custodian slip book protected against tampering]] | none |
 | M3-Q38 | Slip book protocol deferred until after the demo and after February 2027; stage 1 stays now (2026-12-26) — [[Q38 - When do we build the slip book protocol]] | none |
 | M3-Q39 | A Deploy screen; rehearsal and deployment both through screens (2026-12-27) — [[Q39 - Are the contracts deployed by a command or a screen]] | none |
-| M3-Q40 | Yes, an early public test copy, made with the Deploy screen (2026-12-27) — [[Q40 - Do we deploy a test copy to the public network first]] | none |
+| M3-Q40 | One public copy, kept and improved; no trial copy (changed 2026-12-27) — [[Q40 - Do we deploy a test copy to the public network first]] | none |
+| M3-Q41 | Connected dashboard before the public deployment; Module 3 closed for now (2026-12-27) — [[Q41 - Is the dashboard built before the public deployment]] | none |
 
 ## 🔎 Audits
 - [[2026-10-27 - Decision Conflict Audit]]

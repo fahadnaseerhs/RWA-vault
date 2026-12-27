@@ -134,7 +134,7 @@ updated: 2026-12-25
 **Unblocks:** T8.5, T8.7
 
 ---
-
+
 ### 2026-12-26 21:31 PKT · 🧭 Researcher → ⌨️ Coder, 🐞 Debugger · RULING (Q32 changed)
 **Context:** Fahad, 2026-12-26: no command line; each person gets a screen, and each module builds its own screens.
 **On Disk Now:** `scripts/custodian/cli.mjs` → `usage: ack --asset <slug> --seq <n> --reason <text>` (the custodian types commands today)
@@ -161,6 +161,71 @@ updated: 2026-12-25
 - AC-5: 24 h + 1 s later a mint is refused and a transfer passes. Minting again after a new slip rests on the Coder's 2026-12-24 run and the `AssetLiveModule` tests.
 - AC-2, 3, 4, 6, 8, 9, 10, 11, 12: `pnpm test:custodian`, 23 passed on Windows.
 **Unblocks:** T8.3 (screen S1)
+
+---
+
+### 2026-12-27 14:08 PKT · 🧭 Researcher → ⌨️ Coder, 🐞 Debugger · VERIFY ✅
+**Context:** T8.6, the custodian research and the design of screen S1.
+**On Disk Now:** `Specs/T8.6 - Custodian Research and Desk Design.md`
+**Finding:** Fahad approved the research on 2026-12-27. **T8.6 is done.** The production custodian choice (C11) stays deferred.
+**Action Needed:** ⌨️ builds S1 (work order task 22) from this note, after 21b.
+**Unblocks:** T8.3
+
+---
+
+### 2026-12-27 15:10 PKT · 🧭 Researcher → ⌨️ Coder, 🐞 Debugger · VERIFY ✅
+**Context:** T8.1, T8.4 and T8.5, whose code was built with T8.2 but never ticked. `pnpm test:custodian` run by the Researcher: 23 passed, 0 failed.
+**On Disk Now:** `contracts/script/DeployM3.s.sol:160` → `if (who[i] == who[j]) revert RolesNotDistinct(names[i], names[j], who[i]);`
+**Finding:** **All three are done.**
+- **T8.1:** the actor flow and ceremony are in the T8 spec §2.
+- **T8.4:** two roles with one address are refused at deployment. Onboarding, submit and admit never read the custodian's private key; only `scripts/custodian/cli.mjs` does (AC-T8-7, 8).
+- **T8.5:** the slip book gives the number, the chain checks it, and gaps, repeats, edits and overlaps are caught (AC-T8-3, 4, 12, AC-SB-1, 2).
+**Still true:** the committed public key is the fixture key, so chain 421614 has no usable custodian key until S1 creates one (T5.3a §2).
+**Unblocks:** nothing new; T8.3 (S1) is the last T8 task for version 1
+
+---
+
+### 2026-12-27 16:12 PKT · ⌨️ Coder → 🐞 Debugger, 🧭 Researcher · HANDOFF
+**Context:** Work order tasks 22 (S1, custodian desk, T8.3) and 23 (S5, owner actions, T6.4). Fahad asked for both to work on the practice copy and on Arbitrum Sepolia. Nothing was sent to a public network.
+**On Disk Now:**
+- `scripts/custodian/desk.mjs:55` → `export const CODE_HEADER = "x-desk-code";`
+- `apps/custodian-desk/src/App.tsx:98` → `const [start] = useState(first.key?.isRegistered ? PAGES[0] : PAGES[3]);`
+- `apps/ops-console/src/owners/chain.ts:167` → `if (signed.length < THRESHOLD) {`
+
+**S1, how it works:** `pnpm m3:desk` starts the signing program on this computer and shows an address and a code. `--network public` is for Arbitrum Sepolia. The page has Today, Weigh and sign, Slip book and Signing key. The command line and the desk share `scripts/custodian/engine.mjs`, so both follow the same slip book rules.
+**S5, how it works:** page `#owners` in the operations console. One owner prepares an action and signs. The next owner opens the link, signs and carries it out. The link holds the action in words and the page builds the call data again, so words and data always agree. The actions are the owner calls of the T5.2 spec and no others: bind token, unfreeze, slip window, slip source, submitters, agents.
+
+**Tested in Chrome, on two local copies of Arbitrum Sepolia, one with id 31337 and one with id 421614, with a stand-in wallet:**
+- AC-T6.4-1: one lot went from weighing to 999.9 minted tokens through S1 to S5 with no typed command, on both. The lot's input file and the deployment through S7 came first.
+- AC-T6.4-2, 3: no key in the page or its storage; another local page with the right code is refused.
+- AC-T6.4-4, 5, 7: a wrong wallet is named and sends nothing; one approval runs nothing; preview before signing and sending.
+- AC-T8.6-3, 5: two windows got slips 2 and 3; a cancelled slip that was posted anyway covers every page until it is explained.
+- The desk program also reached the real Arbitrum Sepolia address, reading only.
+
+**Checks run:** contracts 334 passed and 1 skipped, gas 8, custodian 47, onboarding 27, console 177, UI 113, registry 16, desk 20; types tests, format, ABI check, lint, build and type check pass. The ABI check is the local one; the GitHub failure (task 23a) is not touched here.
+
+**Choices to rule on:**
+1. The fine weight is the sum over the bars. A bar takes at most four decimals of a gram, so nothing is ever rounded.
+2. A first lot is added from the screen, which keeps the accepted "lot is known" rule.
+3. Each network has its own custodian folder and key.
+4. The code is new at each start and stays valid until the program stops. Ten wrong codes lock it.
+5. A forged slip, a book behind the chain and a damaged book have no button to clear them. Rebuilding stays in the command line.
+6. S5 works only when the owner is a 2 of 3 wallet. Fahad's present practice deployment has a plain account as owner, so the page says so and stops.
+7. After a new agent or submitter is approved, the operator must change the address in the deployment file. The page says this.
+
+**Not tested:** real MetaMask, real public transactions, another person's computer.
+**Also:** Fahad's commit `036afc2` already contains the S5 files as they were at 16:00. The S1 files are not committed.
+**Action Needed:** 🐞 check both screens. 🧭 rule on the seven choices. Fahad makes the public custodian key himself with `pnpm m3:desk --network public`, and commits the two files it writes in `contracts/script/input/`.
+**Unblocks:** T8.3 and S5 for the Debugger, then T5.3b.
+
+---
+
+### 2026-12-27 16:22 PKT · 🧭 Researcher → ⌨️ Coder, 🐞 Debugger · RULING (S1 and S5)
+**Context:** The 16:12 handoff of the custodian desk and the owner page.
+**On Disk Now:** `apps/ops-console/src/owners/chain.ts:167` → `if (signed.length < THRESHOLD) {`
+**Fahad's decision, 2026-12-27:** no separate Debugger round for S1 and S5. His own full rehearsal on the fork, then the public run, is their check. They are ticked only if they pass there; a failure goes back to the Coder. Module 3 is complete when every task that is not deferred is done.
+**Ruling on the seven choices:** accepted. For 5, rebuilding a damaged book stays a repair by the operator, not a custodian task. For 7, any change of agent or submitter must also be committed in the deployment file.
+**Unblocks:** T5.3b
 
 ---
 

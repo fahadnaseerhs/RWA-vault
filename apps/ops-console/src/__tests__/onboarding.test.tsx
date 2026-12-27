@@ -156,6 +156,38 @@ describe("AC-11: step 1 waits for isVerified", () => {
   });
 });
 
+describe("AC-20: a mixed-case address must pass its checksum (DBG-32)", () => {
+  const good = INPUT.providerWallet;
+  const flipped = good.replace(/[a-f]/, (c) => c.toUpperCase());
+  const show = (over: Partial<Record<keyof OnboardingInput, string>>) => {
+    wrap(<AssetStep chain={fakeChain()} onNext={() => {}} />);
+    fireEvent.change(screen.getByLabelText("Onboarding input"), {
+      target: { value: JSON.stringify({ ...INPUT, ...over }) },
+    });
+  };
+
+  it("names the field and the address, and keeps Next disabled", async () => {
+    expect(flipped).not.toBe(good);
+    show({ providerWallet: flipped });
+    await screen.findByText(new RegExp(`providerWallet: ${flipped} has a wrong checksum`));
+    await screen.findByText("The provider wallet is KYC-verified");
+    expect(button("Next").disabled).toBe(true);
+  });
+
+  it("checks the token address too", async () => {
+    const token = TOKEN.replace(/[a-fA-F](?=[^a-fA-F]*$)/, (c) =>
+      c === c.toUpperCase() ? c.toLowerCase() : c.toUpperCase(),
+    );
+    show({ token });
+    await screen.findByText(new RegExp(`token: ${token} has a wrong checksum`));
+  });
+
+  it("accepts all small letters", async () => {
+    show({ providerWallet: good.toLowerCase(), token: TOKEN.toLowerCase() });
+    await waitFor(() => expect(button("Next").disabled).toBe(false));
+  });
+});
+
 describe("AC-12: the ADR 0017 banner", () => {
   it("is shown on the attestation step and has no way to close it", () => {
     wrap(
@@ -434,8 +466,14 @@ describe("ruling 1: register shows what it commits", () => {
     fireEvent.click(screen.getByRole("checkbox"));
     expect(button.disabled).toBe(false);
     fireEvent.click(button);
+    fireEvent.click(screen.getByRole("button", { name: "Go back" }));
+    expect(calls).toHaveLength(0); // AC-T6.4-7: the preview sends nothing
+    fireEvent.click(button);
+    fireEvent.click(screen.getByRole("button", { name: "Register now" }));
     await waitFor(() =>
-      expect(calls).toEqual([[assetIdOf(INPUT.assetId), metadataHash(INPUT), INPUT.assetId]]),
+      expect(calls).toEqual([
+        [assetIdOf(INPUT.assetId), metadataHash(INPUT), INPUT.assetId, expect.any(Function)],
+      ]),
     );
   });
 });

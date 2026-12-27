@@ -17,6 +17,12 @@
 src = "src"
 out = "out"
 libs = ["lib"]
+
+# Use only the library paths in remappings.txt. Otherwise Foundry adds every path it finds under
+# lib/, and solc writes that list into the metadata hash at the end of the bytecode. The same
+# source then gives other bytes on another computer, and `pnpm abis:check` fails (task 23a).
+auto_detect_remappings = false
+
 test = "test"
 script = "script"
 

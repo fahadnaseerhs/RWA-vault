@@ -9,6 +9,7 @@ import {
   PreviewDialog,
   StateLabel,
   formatGrams,
+  useKeepFocus,
 } from "@rwa-vault/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -17,7 +18,7 @@ import { signerRole, type OnboardingChain } from "../onboarding/chain.js";
 import { admittedMismatch, mintPreflight, stateBranch } from "../onboarding/logic.js";
 import { failureSentence } from "../onboarding/send.js";
 import type { Verified } from "./AttestationStep.js";
-import { Problem, PublicNote, Sent } from "./common.js";
+import { Problem, PublicNote, Sent, Unread } from "./common.js";
 
 /** Step 4 — mint to the provider, then the receipt with the invariant (T6 spec §4.2). */
 export function MintStep({
@@ -41,11 +42,12 @@ export function MintStep({
   const [preview, setPreview] = useState(false);
   const [sent, setSent] = useState<Hex>();
   const s = snap.data;
+  const ref = useKeepFocus<HTMLElement>(s && s.totalSupply > 0n, busy);
   if (!s)
     return (
       <section className="step">
         <h2>4. Mint</h2>
-        <p>Reading the asset from chain…</p>
+        {snap.isError ? <Unread /> : <p>Reading the asset from chain…</p>}
       </section>
     );
 
@@ -60,7 +62,7 @@ export function MintStep({
     setBusy(true);
     setError(undefined);
     try {
-      setSent(await chain.mint(input.providerWallet, intended));
+      setSent(await chain.mint(input.providerWallet, intended, setSent));
     } catch (e) {
       setError(failureSentence(e, now));
     } finally {
@@ -70,8 +72,9 @@ export function MintStep({
   }
 
   return (
-    <section className="step">
+    <section className="step" ref={ref}>
       <h2>4. Mint</h2>
+      {snap.isError && <Unread />}
       {branch.kind === "refuse" && <Problem>{branch.sentence}</Problem>}
       {branch.kind === "mint" && (
         <>
@@ -104,7 +107,7 @@ export function MintStep({
         </>
       )}
       {error && <Problem>{error}</Problem>}
-      <Sent chainId={chain.chainId} hash={sent} />
+      <Sent chainId={chain.chainId} hash={sent} waiting={busy} />
       {branch.kind === "already-live" && (
         <div className="step" role="group" aria-label="Receipt">
           <h3>Receipt</h3>

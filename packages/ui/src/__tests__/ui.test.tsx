@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   BAR_ASPECT,
@@ -8,6 +9,7 @@ import {
   PreviewDialog,
   StateLabel,
   StepList,
+  useKeepFocus,
   brightGrains,
   explorerUrl,
   formatDuration,
@@ -147,5 +149,53 @@ describe("components", () => {
     expect(yes).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Admit" }));
     expect(yes).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("DBG-24: the keyboard keeps its place", () => {
+  function Steps() {
+    const [open, setOpen] = useState(false);
+    const [step, setStep] = useState(1);
+    const ref = useKeepFocus<HTMLDivElement>(step);
+    return (
+      <div ref={ref}>
+        <h2>Step {step}</h2>
+        <button key={step} onClick={() => setOpen(true)}>
+          Open {step}
+        </button>
+        {open && (
+          <PreviewDialog
+            title="Sure?"
+            confirm="Yes"
+            onCancel={() => setOpen(false)}
+            onConfirm={() => {
+              setOpen(false);
+              setStep(step + 1);
+            }}
+          >
+            text
+          </PreviewDialog>
+        )}
+      </div>
+    );
+  }
+
+  it("going back returns it to the button that opened the preview", () => {
+    render(<Steps />);
+    expect(document.activeElement).toBe(document.body); // nothing is taken on arrival
+    const opener = screen.getByRole("button", { name: "Open 1" });
+    opener.focus();
+    fireEvent.click(opener);
+    fireEvent.click(screen.getByRole("button", { name: "Go back" }));
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it("a new step puts it on the new heading", () => {
+    render(<Steps />);
+    const opener = screen.getByRole("button", { name: "Open 1" });
+    opener.focus();
+    fireEvent.click(opener);
+    fireEvent.click(screen.getByRole("button", { name: "Yes" }));
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Step 2" }));
   });
 });

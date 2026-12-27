@@ -1,4 +1,4 @@
-/** How QORA writes amounts, addresses and dates. Nothing here rounds. */
+/** How Moonlight writes amounts, addresses and dates. Nothing here rounds. */
 
 const UNIT = 10n ** 18n;
 

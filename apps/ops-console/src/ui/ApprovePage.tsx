@@ -9,6 +9,7 @@ import {
   StepList,
   Tick,
   explorerUrl,
+  useKeepFocus,
 } from "@rwa-vault/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
@@ -21,7 +22,7 @@ import {
   type ApprovalRequest,
 } from "../approval/request.js";
 import { ZERO_ADDRESS } from "../onboarding/logic.js";
-import { failureSentence } from "../onboarding/send.js";
+import { failureSentence, type OnSent } from "../onboarding/send.js";
 import { Problem, PublicNote, Sent } from "./common.js";
 
 const STEPS = ["Identity", "Approval", "Signature", "Register"] as const;
@@ -75,16 +76,22 @@ export function ApprovePage({
     queryFn: () => chain.claimValid(request!.identity, request!.signature!),
     enabled: enabled && !!request?.signature,
   });
+  const approval = useQuery({
+    queryKey: ["consent", chain.chainId, request],
+    queryFn: () => chain.approvalValid(request!),
+    enabled: enabled && !!request?.approval,
+  });
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<Hex>();
 
-  async function run(step: () => Promise<Hex | void>) {
+  async function run(step: (onSent: OnSent) => Promise<Hex | void>) {
     setBusy(true);
     setError(undefined);
     setSent(undefined);
     try {
-      setSent((await step()) ?? undefined);
+      const hash = await step(setSent);
+      if (hash) setSent(hash);
     } catch (e) {
       setError(failureSentence(e, 0n));
     } finally {
@@ -96,17 +103,23 @@ export function ApprovePage({
   const s = status.data;
   const stage: Stage | undefined = !wallet
     ? "create"
-    : !s || (request?.signature && signature.data === undefined && !s.claimHeld)
+    : !s ||
+        (request?.signature && signature.data === undefined && !s.claimHeld) ||
+        (request?.approval && approval.data === undefined)
       ? undefined
       : s.listedIdentity !== ZERO_ADDRESS
         ? "listed"
         : !request
           ? "create"
-          : s.claimHeld
-            ? "register"
-            : signature.data
-              ? "add"
-              : "sign";
+          : !approval.data
+            ? "sign" // whatever else is there, the officer has not approved this wallet
+            : s.claimHeld
+              ? "register"
+              : signature.data
+                ? "add"
+                : "sign";
+
+  const ref = useKeepFocus<HTMLElement>(s?.verified ? "approved" : stage, busy);
 
   return (
     <div className="console-body">
@@ -117,10 +130,10 @@ export function ApprovePage({
           <HexValue value={chain.signer} what="your address" />
         </p>
       </div>
-      <section className="step">
+      <section className="step" ref={ref}>
         {body()}
         {error && <Problem>{error}</Problem>}
-        <Sent chainId={chain.chainId} hash={sent} />
+        <Sent chainId={chain.chainId} hash={sent} waiting={busy} />
       </section>
     </div>
   );
@@ -129,7 +142,7 @@ export function ApprovePage({
     if (otherNetwork) {
       return <Problem>This request was made on another network. Ask for a new link.</Problem>;
     }
-    if (status.isError || signature.isError) {
+    if (status.isError || signature.isError || approval.isError) {
       return <Problem>Could not read this request from the chain.</Problem>;
     }
     if (!stage) return <p>Reading the request from the chain…</p>;
@@ -161,6 +174,12 @@ export function ApprovePage({
         )}
         {request && s && !s.ownedByWallet ? (
           <Problem>This identity does not belong to this wallet. Do not approve it.</Problem>
+        ) : approval.data === false ||
+          (stage === "sign" && s?.claimHeld && chain.role === "agent") ? (
+          <Problem>
+            The KYC officer did not approve this wallet with this identity and country. Do not
+            register it. Ask for a new link from the officer.
+          </Problem>
         ) : (
           turn(stage)
         )}
@@ -221,8 +240,8 @@ export function ApprovePage({
           confirm="Create it now"
           busy={busy}
           onConfirm={() =>
-            run(async () => {
-              const identity = await chain.createIdentity();
+            run(async (onSent) => {
+              const identity = await chain.createIdentity(onSent);
               onRequest({ chainId: chain.chainId, wallet: chain.signer, identity });
             })
           }
@@ -239,11 +258,15 @@ export function ApprovePage({
       return (
         <Sign
           request={request!}
+          twice={!s?.claimHeld}
           busy={busy}
           onSign={(country) =>
             run(async () => {
-              const signed = await chain.signClaim(request!.identity);
-              onRequest({ ...request!, country, signature: signed });
+              const { chainId, wallet, identity } = request!;
+              const asked = { chainId, wallet, identity, country };
+              const consent = await chain.signApproval(asked);
+              const claim = s?.claimHeld ? undefined : await chain.signClaim(identity);
+              onRequest({ ...asked, ...(claim && { signature: claim }), approval: consent });
             })
           }
         />
@@ -259,7 +282,9 @@ export function ApprovePage({
           ask="Add the signature to your identity?"
           confirm="Add it now"
           busy={busy}
-          onConfirm={() => run(() => chain.addClaim(request!.identity, request!.signature!))}
+          onConfirm={() =>
+            run((onSent) => chain.addClaim(request!.identity, request!.signature!, onSent))
+          }
         >
           <DataList label="What will be sent">
             <DataRow name="To your identity">
@@ -276,7 +301,7 @@ export function ApprovePage({
         request={request!}
         busy={busy}
         onRegister={(country) =>
-          run(() => chain.register(request!.wallet, request!.identity, country))
+          run((onSent) => chain.register(request!.wallet, request!.identity, country, onSent))
         }
       />
     );
@@ -358,8 +383,6 @@ function Action({
   ask,
   confirm,
   busy,
-  ready = true,
-  fields,
   onConfirm,
   children,
 }: {
@@ -370,8 +393,6 @@ function Action({
   ask: string;
   confirm: string;
   busy: boolean;
-  ready?: boolean;
-  fields?: ReactNode;
   onConfirm: () => void;
   children: ReactNode;
 }) {
@@ -380,8 +401,7 @@ function Action({
     <>
       <h2>{title}</h2>
       <p>{text}</p>
-      {fields}
-      <Button kind="main" disabled={busy || !ready} onClick={() => setPreview(true)}>
+      <Button kind="main" disabled={busy} onClick={() => setPreview(true)}>
         {button}
       </Button>
       {preview && (
@@ -406,10 +426,13 @@ const COUNTRY_HINT = "The ISO 3166 country number. Pakistan is 586. It is public
 
 function Sign({
   request,
+  twice,
   busy,
   onSign,
 }: {
   request: ApprovalRequest;
+  /** The identity needs the claim too, so the wallet asks a second time. */
+  twice: boolean;
   busy: boolean;
   onSign: (country: number) => void;
 }) {
@@ -426,7 +449,7 @@ function Sign({
       </Notice>
       <Notice>
         Use a separate officer key for each network, and never use the public network's key on a
-        practice copy. The signature does not say which network it is for.
+        practice copy. The code for the identity does not say which network it is for.
       </Notice>
       <Field
         label="Country of the investor"
@@ -457,8 +480,17 @@ function Sign({
             onSign(country);
           }}
         >
-          <p>Your wallet shows a code, not this text. Signing is free and sends nothing.</p>
+          <p>
+            {twice
+              ? "Your wallet asks twice. First it shows this wallet, identity and country; then a code for the identity."
+              : "Your wallet shows this wallet, identity and country."}{" "}
+            Signing is free and sends nothing.
+          </p>
           <DataList label="What will be signed">
+            <DataRow name="Wallet">
+              <HexValue value={request.wallet} what="investor's wallet" />
+            </DataRow>
+            <DataRow name="Country">{country}</DataRow>
             <DataRow name="Identity">
               <HexValue value={request.identity} what="identity address" />
             </DataRow>
@@ -481,8 +513,7 @@ function Register({
   busy: boolean;
   onRegister: (country: number) => void;
 }) {
-  const [text, setText] = useState(request.country === undefined ? "" : String(request.country));
-  const country = countryNumber(text);
+  const country = request.country!; // signed by the officer, so nobody types it here
   return (
     <Action
       chainId={chainId}
@@ -492,17 +523,7 @@ function Register({
       ask="Register this investor?"
       confirm="Register now"
       busy={busy}
-      ready={country !== undefined}
-      onConfirm={() => country !== undefined && onRegister(country)}
-      fields={
-        <Field
-          label="Country of the investor"
-          hint={COUNTRY_HINT}
-          inputMode="numeric"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-        />
-      }
+      onConfirm={() => onRegister(country)}
     >
       <DataList label="What will be sent">
         <DataRow name="Wallet">

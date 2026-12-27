@@ -8,6 +8,7 @@ import {
   PreviewDialog,
   StateLabel,
   formatGrams,
+  useKeepFocus,
 } from "@rwa-vault/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -40,12 +41,15 @@ export function FreezePage({ chain }: { chain: OnboardingChain }) {
   const role = signerRole(chain.signer, chain.deployment);
   const canFreeze = role === "agent" && s?.state === AssetState.LIVE && why !== "" && !busy;
 
+  const ref = useKeepFocus<HTMLElement>(s?.state, busy);
+
   async function freeze() {
     setPreview(false);
     setBusy(true);
     setError(undefined);
+    setSent(undefined);
     try {
-      setSent(await chain.freeze(assetIdOf(name), why));
+      setSent(await chain.freeze(assetIdOf(name), why, setSent));
     } catch (e) {
       setError(failureSentence(e, s?.now ?? 0n));
     } finally {
@@ -55,7 +59,7 @@ export function FreezePage({ chain }: { chain: OnboardingChain }) {
   }
 
   return (
-    <section className="step connect">
+    <section className="step connect" ref={ref}>
       <p>
         Freezing stops new tokens for one lot. Use it when something about the gold is in doubt.
       </p>
@@ -81,7 +85,10 @@ export function FreezePage({ chain }: { chain: OnboardingChain }) {
         </DataList>
       )}
       {s?.state === AssetState.FROZEN && (
-        <Notice>No new tokens can be created. Only the owners can make it LIVE again.</Notice>
+        <Notice>
+          No new tokens can be created. Only the owners can make it LIVE again, on the page{" "}
+          <a href="#owners">Owner actions</a>.
+        </Notice>
       )}
       <Field
         label="Reason"
@@ -112,7 +119,7 @@ export function FreezePage({ chain }: { chain: OnboardingChain }) {
         </PreviewDialog>
       )}
       {error && <Problem>{error}</Problem>}
-      <Sent chainId={chain.chainId} hash={sent} />
+      <Sent chainId={chain.chainId} hash={sent} waiting={busy} />
     </section>
   );
 }

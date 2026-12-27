@@ -181,6 +181,12 @@ describe("reading", () => {
   });
 });
 
+it("DBG-20: a damaged address still shows the default lot", async () => {
+  location.hash = "#%";
+  showLot({});
+  expect(await figure("reserve")).toBe("1,333.2 g");
+});
+
 describe("when there is nothing to show", () => {
   it("explains a chain that cannot be reached, without figures", async () => {
     show(() => Promise.reject(new Error("fetch failed")));

@@ -418,3 +418,11 @@ By that test: C6's `r != 1e21` is still decoration (no rename changes `KILOBAR_F
 **Message:** The source now refuses a future `valuationTs` and an envelope hash used before, for any asset. The conformance suite runs on it: 12 of 12, with C10 (the event) added. Names `SequenceNotIncreasing` and `MissingEnvelopeHash` kept as ruled.
 **Action Needed:** 🐞 Debugger reviews `CustodianAttestationSourceConformance.t.sol`; then 🧭 verifies. D1 stays with Fahad.
 **Unblocks:** T7.1
+
+---
+
+### 2026-12-27 15:10 PKT · 🧭 Researcher → ⌨️ Coder, 🐞 Debugger · REPORT
+**Context:** T7 B4, the two missing refusals.
+**On Disk Now:** `contracts/src/registry/CustodianAttestationSource.sol` → `if (att.valuationTs > block.timestamp) revert ValuationInFuture(att.valuationTs, uint64(block.timestamp));`
+**Finding:** The code gap is closed: the conformance suite passes on the real source, 12 of 12. T0.7 stays unticked only for D1, which Fahad deferred.
+**Blocks:** nothing in version 1
