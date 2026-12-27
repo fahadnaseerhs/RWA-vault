@@ -1,488 +1,181 @@
-# RWA-Vault
+<div align="center">
 
-A Post-Quantum Secured Programmable Wealth Platform for Tokenized Real World Assets
+<img src="docs/assets/qora-banner.png" alt="QORA: tokenised gold, with a proof of reserve signed to withstand quantum computers" width="100%">
 
-- Full technical proposal: [`docs/RWA-Vault_proposal_v2.pdf`](docs/RWA-Vault_proposal_v2.pdf)
-- Module build plan and per-phase tasks: [`docs/RWA-Vault_Module_Build_Plan.docx`](docs/RWA-Vault_Module_Build_Plan.docx)
-- Contributing, branching and ADR conventions: [`CONTRIBUTING.md`](CONTRIBUTING.md)
+<br>
 
----
+[![CI](https://github.com/fahadnaseerhs/RWA-vault/actions/workflows/ci.yml/badge.svg?branch=feat/finance-modules)](https://github.com/fahadnaseerhs/RWA-vault/actions/workflows/ci.yml)
+![Solidity 0.8.26](https://img.shields.io/badge/Solidity-0.8.26-000000?labelColor=000000&color=d9b14a)
+![Rust 1.81](https://img.shields.io/badge/Rust-1.81-000000?labelColor=000000&color=d9b14a)
+![Node 22](https://img.shields.io/badge/Node-22-000000?labelColor=000000&color=d9b14a)
+[![Licence GPL-3.0](https://img.shields.io/badge/Licence-GPL--3.0-000000?labelColor=000000&color=d9b14a)](LICENSE)
 
-## Table of Contents
+[How it works](#how-it-works) · [Status](#status) · [Get started](#get-started) · [Tests](#tests) · [Repository](#repository) · [Documentation](#documentation)
 
-1. [Prerequisites](#prerequisites)
-2. [Clone the Repository](#clone-the-repository)
-3. [Environment Variables](#environment-variables)
-4. [Install Dependencies](#install-dependencies)
-5. [Local Development Network (Docker)](#local-development-network-docker)
-6. [Smart Contracts (Foundry)](#smart-contracts-foundry)
-7. [Evaluation Harness (Python)](#evaluation-harness-python)
-8. [Dev Container (Zero-Install Alternative)](#dev-container-zero-install-alternative)
-9. [Root Scripts](#root-scripts)
-10. [Project Structure](#project-structure)
-11. [Build Order](#build-order)
-12. [CI Pipeline](#ci-pipeline)
-13. [Status](#status)
+</div>
 
 ---
 
-## Prerequisites
+**QORA (repository name: RWA-Vault) turns a gold bar in a vault into tokens that people can hold.** One token is one fine gram. New tokens can only be issued while a custodian's signed statement shows enough gold to cover them, and that signature uses ML-DSA-65, a standard designed to resist quantum computers.
 
-Install these tools **before** cloning. The pinned versions matter — they prevent
-cross-machine "works on my machine" issues.
+It is a university final year project. It uses test networks and a **simulated custodian**. No real gold or money is involved.
 
-| Tool                             | Version       | Why                                                    |
-| -------------------------------- | ------------- | ------------------------------------------------------ |
-| **Git**                          | latest        | Version control; submodules required for Foundry deps  |
-| **Node.js**                      | 22.16.0 (LTS) | Runtime for all TS/JS services and apps                |
-| **pnpm**                         | 9.12.0        | Monorepo package manager (auto-managed via `corepack`) |
-| **Docker + Compose**             | latest        | Local devnet: Anvil chain, PostgreSQL, Redis           |
-| **Foundry** (forge, anvil, cast) | stable        | Solidity compiler, local chain, contract interaction   |
-| **Rust**                         | 1.81.0        | Post-quantum cryptography native library (pq-core)     |
-| **wasm-pack**                    | latest        | Builds pq-core to WASM for the browser signer          |
-| **Python**                       | 3.12+         | Evaluation harness only (thesis data processing)       |
+## Why
 
-> **Shortcut:** If you use VS Code, the [Dev Container](#dev-container-zero-install-alternative)
-> installs everything automatically — skip straight to that section.
+Gold tokens rest on one promise: _the gold is really there_. Today that promise is usually signed with elliptic-curve cryptography, which a large quantum computer could forge. Post-quantum signatures close that gap, but they are too large to check cheaply inside a smart contract.
 
-### Step 1 — Git
+QORA checks the custodian's post-quantum signature **off the chain** and stores the **fingerprint of the signed statement on the chain**. Anyone with the statement can check the signature and match it to that fingerprint.
 
-Download from [git-scm.com](https://git-scm.com/downloads) or install via your OS package
-manager. On Windows, install **Git for Windows** (includes Git Bash).
+## How it works
 
-```bash
-git --version
+```mermaid
+flowchart LR
+    C["Custodian<br/>weighs the bar, signs<br/>a reserve statement<br/>(ML-DSA-65)"]
+    S["Submitter<br/>posts the statement<br/>and its fingerprint"]
+    A["Agent<br/>checks the signature,<br/>admits the bar"]
+    T["Gold token<br/>1 token = 1 fine gram"]
+    I["Approved investor"]
+    P["Public gold registry<br/>anyone can look"]
+
+    C --> S --> A --> T --> I
+    A -.-> P
+    T -.-> P
+
+    classDef gold fill:#000000,stroke:#d9b14a,color:#ffffff
+    class C,S,A,T,I,P gold
 ```
 
-### Step 2 — Node.js 22.16.0
-
-Use a version manager so you can switch Node versions per project:
-
-**Using nvm** (macOS / Linux / Git Bash on Windows):
-
-```bash
-nvm install 22.16.0
-nvm use 22.16.0
-```
-
-**Using fnm** (cross-platform):
-
-```bash
-fnm install 22.16.0
-fnm use 22.16.0
-```
-
-Verify:
-
-```bash
-node --version
-# v22.16.0
-```
-
-### Step 3 — Enable pnpm via Corepack
-
-Corepack ships with Node.js. It reads the `packageManager` field in `package.json` and
-ensures every developer uses **exactly** pnpm 9.12.0 — no separate install required:
-
-```bash
-corepack enable
-```
-
-Verify:
-
-```bash
-pnpm --version
-# 9.12.0
-```
-
-### Step 4 — Docker and Docker Compose
-
-Install Docker Desktop from [docker.com](https://www.docker.com/products/docker-desktop/).
-Docker Compose is included.
-
-Verify:
-
-```bash
-docker --version
-docker compose version
-```
-
-### Step 5 — Foundry (Forge, Anvil, Cast)
-
-**macOS / Linux / Git Bash on Windows:**
-
-```bash
-curl -L https://foundry.paradigm.xyz | bash
-foundryup
-```
-
-**Windows (without WSL):** Download prebuilt binaries from the
-[Foundry releases page](https://github.com/foundry-rs/foundry/releases).
-
-Verify:
-
-```bash
-forge --version
-anvil --version
-```
-
-### Step 6 — Rust 1.81.0 and wasm-pack
-
-**Install Rust** (if not already installed):
-
-```bash
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
-```
-
-On Windows, download the installer from [rustup.rs](https://rustup.rs/).
-
-The project pins Rust 1.81.0 via `packages/pq-core/native/rust-toolchain.toml`. Running
-any `cargo` command from that directory will auto-install the correct version via `rustup`.
-
-**Add the WASM target and install wasm-pack:**
-
-```bash
-rustup target add wasm32-unknown-unknown
-cargo install wasm-pack --locked
-```
-
-Verify:
-
-```bash
-rustc --version
-# rustc 1.81.0
-wasm-pack --version
-```
-
-### Step 7 — Python 3.12+
-
-Only needed for the evaluation harness (`eval/`). Download from
-[python.org](https://www.python.org/downloads/) or use your OS package manager.
-
-On Windows, check **"Add Python to PATH"** during installation.
-
-Verify:
-
-```bash
-python --version
-# Python 3.12.x or later
-```
-
----
-
-## Clone the Repository
-
-```bash
-git clone --recurse-submodules <repository-url>
-cd rwa-vault
-```
-
-`--recurse-submodules` pulls Foundry's git submodule dependencies (forge-std, OpenZeppelin,
-etc.) inside `contracts/lib/`.
-
-**Already cloned without submodules?** Run this from the repo root:
-
-```bash
-git submodule update --init --recursive
-```
-
----
-
-## Environment Variables
-
-Copy the template and fill in your values:
-
-```bash
-cp .env.example .env
-```
-
-For **local development only**, the defaults already work — Anvil, PostgreSQL and Redis
-URLs point to the Docker devnet ports. You only need to fill in external values when
-deploying to Arbitrum Sepolia.
-
-| Variable                   | Pre-filled?            | When you need it                 |
-| -------------------------- | ---------------------- | -------------------------------- |
-| `ANVIL_RPC_URL`            | Yes (`localhost:8545`) | Always (local chain)             |
-| `DATABASE_URL`             | Yes (`localhost:5432`) | Always (off-chain state)         |
-| `REDIS_URL`                | Yes (`localhost:6379`) | Always (event bus)               |
-| `AUTH_MODE`                | Yes (`pq`)             | Always — `pq` or `ecdsa_control` |
-| `ARBITRUM_SEPOLIA_RPC_URL` | No                     | Testnet deployment               |
-| `DEPLOYER_PRIVATE_KEY`     | No                     | Testnet deployment               |
-| `ARBISCAN_API_KEY`         | No                     | Contract source verification     |
-| `PRICE_SOURCE_*_URL`       | No                     | Oracle aggregation (M5)          |
-
-See `.env.example` for a full explanation of every variable.
-
----
-
-## Install Dependencies
-
-### JavaScript / TypeScript
-
-From the project root:
-
-```bash
-pnpm install
-```
-
-This installs dependencies for all 11 workspace packages (`apps/*`, `services/*`,
-`packages/*`) in a single command. The lockfile (`pnpm-lock.yaml`) ensures reproducible
-installs.
-
-### Foundry (Solidity)
-
-Foundry dependencies live in `contracts/lib/` as git submodules (pulled during the clone
-step). Build the contracts to verify everything is wired up:
-
-```bash
-pnpm contracts:build
-```
-
-### Rust (pq-core)
-
-The Rust toolchain auto-installs via `rustup` when you run any `cargo` command from
-`packages/pq-core/native/` — the `rust-toolchain.toml` file handles version pinning.
-
----
-
-## Local Development Network (Docker)
-
-The devnet starts three containers:
-
-| Service           | Port | Purpose                                                 |
-| ----------------- | ---- | ------------------------------------------------------- |
-| **Anvil**         | 8545 | Local Ethereum chain (chain ID 31337)                   |
-| **PostgreSQL 16** | 5432 | Off-chain state (settlement ledger, asset registry)     |
-| **Redis 7**       | 6379 | Event bus (Streams) + real-time notifications (Pub/Sub) |
-
-**Start:**
-
-```bash
-pnpm devnet:up
-```
-
-**Stop** (data preserved in Docker volumes):
-
-```bash
-pnpm devnet:down
-```
-
-**Full reset** (wipes all data):
-
-```bash
-docker compose -f infra/docker-compose.yml down -v
-```
-
----
-
-## Smart Contracts (Foundry)
-
-All commands run from the project root:
-
-```bash
-pnpm contracts:build          # Compile Solidity sources
-pnpm contracts:test           # Unit + fuzz tests (1K runs)
-pnpm contracts:fmt            # Check formatting (forge fmt)
-pnpm contracts:snapshot        # Generate gas snapshots
-pnpm contracts:deploy:local   # Deploy to local Anvil
-```
-
-Contract source lives in `contracts/src/`, organised by module:
-
-| Directory    | Module | Purpose                            |
-| ------------ | ------ | ---------------------------------- |
-| `keys/`      | M2     | Post-quantum key registry          |
-| `registry/`  | M3     | Asset registration and attestation |
-| `tokens/`    | M3     | ERC-20 wrapped tokens              |
-| `vault/`     | M4     | ERC-4626 asset vault               |
-| `oracle/`    | M5     | On-chain oracle consumer           |
-| `lending/`   | M7     | Collateralised micro-lending pool  |
-| `anchoring/` | M9     | PQ anchor verification             |
-
----
-
-## Evaluation Harness (Python)
-
-The `eval/` directory has its own Python virtual environment, separate from the Node/Rust
-stack. It processes Foundry gas snapshots and k6 output into the RQ1–RQ4 tables and
-figures for the thesis.
-
-### Step 1 — Create the virtual environment
-
-```bash
-cd eval
-python -m venv .venv
-```
-
-### Step 2 — Activate the virtual environment
-
-Pick your shell:
-
-```bash
-# macOS / Linux / Git Bash on Windows:
-source .venv/bin/activate
-
-# Windows PowerShell:
-.venv\Scripts\Activate.ps1
-
-# Windows Command Prompt:
-.venv\Scripts\activate.bat
-```
-
-Your terminal prompt should now show `(.venv)` at the beginning.
-
-### Step 3 — Install Python dependencies
-
-```bash
-pip install -r requirements.txt
-```
-
-`requirements.txt` is a lockfile generated by `pip freeze` — it pins exact versions for
-reproducibility. To add a new package, edit `requirements.in` (the human-intent file),
-then regenerate:
-
-```bash
-pip install -r requirements.in
-pip freeze > requirements.txt
-```
-
-### Step 4 — Deactivate when done
-
-```bash
-deactivate
-```
-
-See [`eval/README.md`](eval/README.md) for more on the evaluation pipeline layout.
-
----
-
-## Dev Container (Zero-Install Alternative)
-
-If you use VS Code with the
-[Dev Containers extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers),
-skip all manual prerequisite installation:
-
-1. Open the project folder in VS Code.
-2. Click **"Reopen in Container"** when prompted (or run `Dev Containers: Reopen in Container`
-   from the command palette).
-3. Wait for the container to build. It automatically installs Node.js, Rust, Python,
-   Foundry, wasm-pack, and all project dependencies.
-
-**Important:** Inside the Dev Container, Anvil, PostgreSQL and Redis are sibling containers
-reached by **service name**, not `localhost`. Update your `.env` accordingly:
-
-```
-ANVIL_RPC_URL=http://anvil:8545
-DATABASE_URL=postgresql://rwa:rwa@postgres:5432/rwa_vault
-REDIS_URL=redis://redis:6379
-```
-
-From your **host machine's** browser, the same services remain available at `localhost` on
-their respective ports (8545, 5432, 6379) via port forwarding.
-
----
-
-## Root Scripts
-
-| Script                           | Description                                   |
-| -------------------------------- | --------------------------------------------- |
-| `pnpm build`                     | Recursive build across all workspace packages |
-| `pnpm test`                      | Recursive test across all packages            |
-| `pnpm lint`                      | Recursive ESLint                              |
-| `pnpm typecheck`                 | Recursive `tsc --noEmit`                      |
-| `pnpm format`                    | Prettier write across the repo                |
-| `pnpm format:check`              | Prettier check (no writes)                    |
-| `pnpm devnet:up` / `devnet:down` | Start / stop the local Docker devnet          |
-| `pnpm contracts:build`           | `forge build`                                 |
-| `pnpm contracts:test`            | `forge test -vvv`                             |
-| `pnpm contracts:fmt`             | `forge fmt --check`                           |
-| `pnpm contracts:snapshot`        | `forge snapshot`                              |
-| `pnpm contracts:deploy:local`    | Deploy to local Anvil chain                   |
-
----
-
-## Project Structure
-
-```
-rwa-vault/
-├── apps/
-│   ├── client/              # M10  Borrower/lender PWA (React, viem, TanStack Query)
-│   └── ops-console/         # M10  Provider onboarding and operations dashboard
-├── contracts/
-│   ├── src/                 # Solidity sources (organised by module)
-│   ├── test/                # Forge test files
-│   ├── script/              # Deployment scripts
-│   ├── lib/                 # Git submodule dependencies (forge-std, OpenZeppelin)
-│   └── foundry.toml         # Foundry configuration
-├── docs/
-│   ├── adr/                 # Architecture Decision Records
-│   ├── RWA-Vault_proposal_v2.pdf
-│   └── RWA-Vault_Module_Build_Plan.docx
-├── eval/
-│   ├── .venv/               # Python virtual environment (gitignored)
-│   ├── scripts/             # Reproducible RQ1–RQ4 data processing
-│   ├── notebooks/           # Exploratory Jupyter notebooks
-│   ├── requirements.in      # Human-edited dependency intent
-│   └── requirements.txt     # Lockfile (pip freeze)
-├── infra/
-│   └── docker-compose.yml   # Anvil + PostgreSQL + Redis devnet
-├── packages/
-│   ├── config/              # Shared ESLint, Prettier, TypeScript config
-│   ├── envelope-codec/      # M2  PQ-signed envelope encode/decode (TS)
-│   ├── pq-core/             # M1  Falcon-512 / ML-DSA / SLH-DSA (Rust → WASM + native)
-│   └── types/               # Shared domain types and ABI-derived bindings
-├── services/
-│   ├── anchor-batcher/      # M9  60s epoch Merkle batching, on-chain anchoring
-│   ├── oracle/              # M5  Five-source aggregation, median + TWAP gate
-│   ├── pq-verifier/         # M2  Stateless seven-condition envelope verification
-│   ├── risk-engine/         # M6  Health-factor sweep on Redis Streams
-│   └── settlement-rail/     # M8  Mock PKR rail, double-entry ledger
-├── .devcontainer/           # VS Code Dev Container (zero-install path)
-├── .env.example             # Environment variable template
-├── .github/workflows/ci.yml # CI pipeline (3 parallel jobs)
-├── .gitignore
-├── .nvmrc                   # Pins Node.js to 22.16.0
-├── package.json             # Root workspace config
-├── pnpm-lock.yaml           # Dependency lockfile
-└── pnpm-workspace.yaml      # Workspace package definitions
-```
-
-`packages/*` is consumed by `apps/*` and `services/*`, never the reverse.
-`contracts/` sits outside the pnpm workspace because Foundry has its own toolchain; it is
-driven from root scripts (`pnpm contracts:build`, `pnpm contracts:test`).
-
----
-
-## Build Order
-
-Modules ship in dependency order across four phases, gated by milestones:
-
-| Phase                        | Weeks | Modules            | Gate                                    |
-| ---------------------------- | ----- | ------------------ | --------------------------------------- |
-| 1 — Foundation & crypto core | 1–6   | M0, M1, M2, M3, M4 | MS1: gold lot registered and tokenised  |
-| 2 — Investment path          | 7–11  | M5, M8, M9         | MS2: FYP-I deliverable, offline proof   |
-| 3 — Lending & risk           | 12–19 | M6, M7, M10        | MS3: end-to-end lend and liquidate      |
-| 4 — Evaluation               | 20–24 | M11                | MS4: every RQ answered from measurement |
-
-See the module build plan for the full task breakdown.
-
----
-
-## CI Pipeline
-
-The GitHub Actions workflow (`.github/workflows/ci.yml`) runs **three parallel jobs** on
-every push to `main` and every PR:
-
-1. **node** — Lint, typecheck, build, test, and format-check all TS/JS workspace packages.
-2. **contracts** — Compile, format-check, and run Forge tests (1K fuzz runs).
-3. **contracts-invariants** — Invariant and property-based fuzz tests at 1M runs.
-
-All three must pass before a PR can merge.
-
----
+Four checks protect every bar:
+
+| Check     | Rule                                                                         |
+| --------- | ---------------------------------------------------------------------------- |
+| Signature | The statement was signed by the custodian's registered key                   |
+| Order     | Its number is higher than the last one, so an old statement cannot come back |
+| Backing   | The reserve covers every token issued, never a fraction                      |
+| Freshness | The valuation is recent (24 hours for gold) and not dated in the future      |
+
+If a statement goes stale or a bar is frozen, **new issuing stops, and investors can still transfer what they hold**. Only approved wallets can receive tokens (ERC-3643). The submitter and the agent must be two different addresses, and contract ownership is designed for a wallet that needs two of three keys. The contracts cannot be upgraded.
+
+> [!NOTE]
+> The custodian's statement is the post-quantum part. Ordinary blockchain transactions still use the network's own ECDSA signatures.
 
 ## Status
 
-M0 in progress. No protocol code is implemented yet — packages currently hold
-interfaces and constants only, per the "interfaces before implementations" rule in
-[`CONTRIBUTING.md`](CONTRIBUTING.md).
+As of 27 December 2026. **Nothing is deployed on a public network yet.** The public test deployment on Arbitrum Sepolia comes next.
+
+| Module                       | What it does                                           | State                                                                       |
+| ---------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------- |
+| **M0** Foundation            | Workspace, local network, automatic checks             | Mostly done                                                                 |
+| **M1** Post-quantum core     | Six algorithms in Rust, Node.js and the browser        | Stages 0 to 3 done; conformance testing in review                           |
+| **M2** Keys and envelopes    | Signed message format and key registry                 | Outline only                                                                |
+| **M3** Registry & compliance | Gold registry, permissioned token, onboarding, screens | Contracts and tools work locally; screens and public deployment in progress |
+| **M4 to M9**                 | Vault, oracle, risk, lending, settlement, anchoring    | Planned                                                                     |
+| **M10** Client apps          | Investor and lender app                                | Planned; each module builds its own screens                                 |
+| **M11** Evaluation           | Benchmarks for the thesis                              | Planned                                                                     |
+
+<details>
+<summary><b>The four milestones</b></summary>
+
+<br>
+
+| Milestone | Proof                                                           |
+| --------- | --------------------------------------------------------------- |
+| **MS1**   | A gold bar is registered and tokenised against a signed reserve |
+| **MS2**   | A PKR 5,000 deposit gets a receipt that can be checked offline  |
+| **MS3**   | A loan against gold survives a price drop with no bad debt      |
+| **MS4**   | Benchmarks answer the research questions                        |
+
+</details>
+
+<details>
+<summary><b>The six post-quantum algorithms</b></summary>
+
+<br>
+
+| Algorithm         | Kind         | Planned use                  | Standard                    |
+| ----------------- | ------------ | ---------------------------- | --------------------------- |
+| ML-DSA-65         | Signature    | Custodian reserve statements | FIPS 204                    |
+| ML-DSA-44         | Signature    | Everyday operations          | FIPS 204                    |
+| Falcon-padded-512 | Signature    | Small client signatures      | Selected by NIST, not final |
+| SLH-DSA-SHA2-128s | Signature    | Offline root key             | FIPS 205                    |
+| ML-KEM-768        | Key exchange | Encrypted messages           | FIPS 203                    |
+| ML-KEM-1024       | Key exchange | Higher-security messages     | FIPS 203                    |
+
+</details>
+
+## Screens
+
+Every person in the process gets a screen. The look is black, with gold used only for gold and the main action.
+
+| Screen               | For                                | Where                | State            |
+| -------------------- | ---------------------------------- | -------------------- | ---------------- |
+| Public gold registry | Anyone, no wallet needed           | `apps/gold-registry` | Built            |
+| Onboarding console   | The submitter and the agent        | `apps/ops-console`   | Built, in review |
+| Investor approval    | The person who approves investors  | `apps/ops-console`   | Built, in review |
+| Deploy               | The person who puts contracts live | planned              | Next             |
+| Custodian desk       | The vault that holds the gold      | planned              | Next             |
+| Owner approvals      | The three key holders              | planned              | Next             |
+
+## Get started
+
+You need Node 22, pnpm 9 and [Foundry](https://book.getfoundry.sh/) 1.7.1. Rust 1.81 is needed for the post-quantum core. Or open the folder in VS Code and choose **Reopen in Container**. On Windows, use Git Bash.
+
+```bash
+git clone --recurse-submodules https://github.com/fahadnaseerhs/RWA-vault.git
+cd RWA-vault
+corepack enable
+pnpm install
+pnpm contracts:build
+```
+
+To put a gold bar on a local network and see it in the public registry, follow **[How to Run Module 3](RWA%20Vault/Module%203%20-%20Registry%20%26%20Compliance/Running/How%20to%20Run%20Module%203.md)**. Then start the page:
+
+```bash
+pnpm --filter @rwa-vault/gold-registry typecheck   # builds the shared packages once
+pnpm --filter @rwa-vault/gold-registry dev         # http://localhost:5174
+```
+
+## Tests
+
+| Command                                    | Checks                                                     |
+| ------------------------------------------ | ---------------------------------------------------------- |
+| `pnpm contracts:test`                      | Every contract rule, with fuzzing and invariants           |
+| `pnpm contracts:fmt` and `pnpm abis:check` | Contract formatting, and that the apps match the contracts |
+| `pnpm pq:addon`, then `pnpm test:onboard`  | Onboarding, including forged and mismatched statements     |
+| `pnpm test:custodian`                      | The custodian's signing book: edits, reuse, crashes        |
+| `pnpm --filter @rwa-vault/ui test`         | Shared screen parts and colour contrast                    |
+
+Always use `pnpm contracts:test` instead of a bare `forge test`, which overwrites the gas record with wrong numbers. The checks that run on GitHub are in [`ci.yml`](.github/workflows/ci.yml).
+
+## Repository
+
+```text
+apps/
+  gold-registry/      public registry page
+  ops-console/        onboarding console
+  client/             investor and lender app (planned)
+contracts/            Solidity contracts, deploy scripts and tests
+packages/
+  pq-core/            post-quantum cryptography (Rust, WebAssembly, TypeScript)
+  ui/                 QORA's shared look and screen parts
+  types/              shared types and contract interfaces
+  envelope-codec/     signed message format (outline)
+scripts/
+  onboard/            onboarding tools
+  custodian/          custodian signing tools
+services/             back-end services (outlines)
+eval/                 thesis measurements
+docs/                 proposal, manuals, decisions
+RWA Vault/            project notes (open in Obsidian)
+```
+
+## Documentation
+
+- [Documentation index](docs/README.md): proposal, defence deck, manuals and reports
+- [Decision records](docs/adr/README.md): what was decided and why
+- [Contributing](CONTRIBUTING.md): setup, branches and commit rules
+- [Project notes](RWA%20Vault/00%20Dashboard%20-%20Project%20Command%20Center.md): tasks, specs and progress
+
+## Licence
+
+[GPL-3.0](LICENSE). This is research software for test networks. It has not been audited and must not hold real assets.

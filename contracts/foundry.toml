@@ -25,7 +25,14 @@ script = "script"
 # - Custom errors (0.8.4+)
 # - User-defined value types (0.8.8+)
 # - transient storage opcodes (0.8.24+) if needed for gas optimisation
-solc_version = "0.8.26"
+# Two compilers, pinned per path. Vendored onchain-id (ADR 0031, copy-vendored under
+# src/vendor/onchain-id) keeps its own pragmas. Every other file compiles with 0.8.26. A global
+# `solc_version` would force one compiler on both, so the pins live here instead.
+compilation_restrictions = [
+    { paths = "src/{access,registry,compliance,tokens,anchoring,keys,lending,oracle,vault}/**", version = "=0.8.26" },
+    { paths = "test/**", version = "=0.8.26" },
+    { paths = "script/**", version = "=0.8.26" },
+]
 
 # Enable the Solidity optimizer. 200 runs balances deployment cost against
 # call-site gas for functions that are called frequently (e.g. deposit,
@@ -35,9 +42,30 @@ solc_version = "0.8.26"
 optimizer = true
 optimizer_runs = 200
 
+# Pin the EVM target explicitly rather than inheriting solc's default.
+#
+# An unpinned target is not merely untidy — it makes every gas number
+# unreproducible, because a Foundry upgrade can move the default underneath a
+# measurement that has already been published. M1's RQ3 deliverable is a gas
+# report for the ETHFALCON dispute verifier, and a gas figure taken under
+# unstated EVM settings is not a result (ADR 0008, ADR 0011).
+#
+# `cancun` is chosen to match Arbitrum Sepolia's ArbOS feature level and to keep
+# the transient-storage opcodes noted above available. This value is VERIFIED
+# rather than assumed: task S6-09 confirms that a contract compiled at this
+# target deploys and executes on Arbitrum Sepolia before the RQ3 report is
+# published. If it does not, this drops to "shanghai" and the change is recorded
+# in the report. Either way the value in force is stated beside every gas figure.
+evm_version = "cancun"
+
 # Allow read access to the project root for deployment scripts that need to
 # load ABI files, constructor arguments, or other artefacts from the filesystem.
-fs_permissions = [{ access = "read", path = "./" }]
+fs_permissions = [
+    { access = "read", path = "./" },
+    { access = "read-write", path = "./deployments" },
+    { access = "read", path = "../packages/types/fixtures" },
+    { access = "read", path = "../packages/pq-core/vectors/project/v1" },
+]
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Fuzz testing configuration
@@ -56,6 +84,19 @@ runs = 1000
 # the ERC-4626 virtual-share offset and health-factor boundary transitions.
 [profile.ci.fuzz]
 runs = 1000000
+
+# CI-only invariant profile (AC-T1-18). Individual invariant tests may pin a smaller budget
+# inline with `forge-config: default.invariant.*` to keep the local loop fast; those inline
+# settings apply to the default profile only, so under FOUNDRY_PROFILE=ci every invariant
+# runs at least at Foundry's own defaults (256 runs x depth 500).
+[profile.ci.invariant]
+runs = 256
+depth = 500
+
+# MS1 gate invariant profile (T7.1, AC-T7.1-2): 10,000 runs x depth 50.
+[profile.ms1.invariant]
+runs = 10000
+depth = 50
 
 # ─────────────────────────────────────────────────────────────────────────────
 # RPC endpoints

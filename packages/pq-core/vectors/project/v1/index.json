@@ -1,0 +1,37 @@
+{
+  "caseCount": 38,
+  "files": [
+    {
+      "algorithm": "falcon-512",
+      "caseCount": 7,
+      "file": "falcon-512.json"
+    },
+    {
+      "algorithm": "ml-dsa-44",
+      "caseCount": 7,
+      "file": "ml-dsa-44.json"
+    },
+    {
+      "algorithm": "ml-dsa-65",
+      "caseCount": 7,
+      "file": "ml-dsa-65.json"
+    },
+    {
+      "algorithm": "slh-dsa-sha2-128s",
+      "caseCount": 7,
+      "file": "slh-dsa-sha2-128s.json"
+    },
+    {
+      "algorithm": "ml-kem-768",
+      "caseCount": 5,
+      "file": "ml-kem-768.json"
+    },
+    {
+      "algorithm": "ml-kem-1024",
+      "caseCount": 5,
+      "file": "ml-kem-1024.json"
+    }
+  ],
+  "notice": "PUBLIC TEST KEYS. Every private key here is published. Never use one outside this test suite.",
+  "version": "v1"
+}

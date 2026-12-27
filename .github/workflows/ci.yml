@@ -1,17 +1,24 @@
 # ─────────────────────────────────────────────────────────────────────────────
 # RWA-Vault CI pipeline
 #
-# Three independent jobs, designed to be selected as required status checks
+# Six jobs, designed to be selected as required status checks
 # in GitHub Settings → Branches → Branch protection for `main`:
 #
-#   1. node           — lint, typecheck, build and test all TS/JS workspace
-#                       packages (apps/*, services/*, packages/*).
+#   1. node           — lint and format everything; typecheck, build and test the
+#                       TS/JS packages that do not need pq-core.
 #   2. contracts      — fast Foundry checks: build, format, unit + fuzz tests
 #                       at the default 1K-run fuzz depth.
 #   3. contracts-invariants — slow Foundry invariant fuzzing at 1M runs,
 #                       gating contract changes without blocking fast feedback.
+#   4. pq-native      — Linux/Windows native builds, lint, tests, provenance,
+#                       the ADR 0007 `kat` guard, and differential oracle.
+#   5. pq-wasm        — strict WASM build, browser entropy/API checks, and the
+#                       golden vectors in both directions between native and WASM.
+#                       Also typecheck, build and test pq-core and what depends on it.
+#   6. pq-conformance — the published vector sets (ACVP, Falcon KAT, PQClean) and
+#                       golden vectors on every runtime; uploads the report.
 #
-# Branch protection should require ALL THREE to pass before merging. Combined
+# Branch protection should require ALL SIX to pass before merging. Combined
 # with the two-approval merge rule in CONTRIBUTING.md, this ensures:
 #   - Every merge is reviewed by ≥2 developers
 #   - Every merge passes the same lint/type/build/test standard everywhere
@@ -21,9 +28,9 @@ name: CI
 
 on:
   push:
-    branches: [main] # Run on direct pushes to main (should be rare with branch protection)
-  pull_request:
-    branches: [main] # Run on every PR targeting main
+    # main, and the shared working branch that M3 lands on before main.
+    branches: [main, feat/finance-modules]
+  pull_request: # Every PR, whatever it targets: a PR into the working branch is checked too.
 
 # Job names below are the required status checks to select in
 # Settings -> Branches -> Branch protection for `main`.
@@ -34,7 +41,7 @@ jobs:
   # the exact pnpm version from package.json's "packageManager" field.
   node:
     name: node (lint, typecheck, build, test)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
@@ -53,9 +60,12 @@ jobs:
       # These four commands are the "clean-clone bar" from CONTRIBUTING.md.
       # If any fails, Step 1 isn't finished and the PR can't merge.
       - run: pnpm lint # → pnpm -r run lint (recursive ESLint)
-      - run: pnpm typecheck # → pnpm -r run typecheck (tsc --build, project references)
-      - run: pnpm build # → pnpm -r run build (tsc --build, emits dist/)
-      - run: pnpm test # → pnpm -r run test (currently echo stubs)
+      # pq-core compiles against its WASM package (pkg/), which only the pq-wasm job builds.
+      # So `!...@rwa-vault/pq-core` leaves out pq-core and every package that depends on it;
+      # the pq-wasm job checks exactly those (T6.1b ruling 2, work order task 20c).
+      - run: pnpm -r --filter '!...@rwa-vault/pq-core' run typecheck # tsc --build, project references
+      - run: pnpm -r --filter '!...@rwa-vault/pq-core' run build
+      - run: pnpm -r --filter '!...@rwa-vault/pq-core' run test
 
       # Formatting is checked separately from lint because Prettier and
       # ESLint serve different purposes: Prettier handles whitespace/style,
@@ -68,7 +78,7 @@ jobs:
   # fuzz tests at the default 1K-run depth. Typically completes in < 60s.
   contracts:
     name: contracts (build, test, fmt)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: contracts # All commands run from contracts/
@@ -79,22 +89,34 @@ jobs:
 
       # Install Foundry toolchain (forge, anvil, cast, chisel).
       #
-      # `version: stable` pins to Foundry's stable release channel rather than
-      # whatever nightly happened to be current on the runner that day — this
-      # is what makes "it passed in CI last week, why does it fail today"
-      # bugs traceable to an actual Foundry changelog instead of silent drift.
-      # Foundry ships dated nightly builds rather than semver tags; once the
-      # team wants byte-for-byte reproducibility, replace `stable` with an
-      # exact nightly tag from https://github.com/foundry-rs/foundry/releases
-      # (e.g. "nightly-de33b6af..."), and mirror the same tag in every
-      # developer's local `foundryup -v <tag>` (see CONTRIBUTING.md).
+      # Pinned so a new Foundry release cannot change formatting, gas or fuzzing under us.
+      # Raise it here and locally together (`foundryup -i v1.7.1`).
       - uses: foundry-rs/foundry-toolchain@v1
         with:
-          version: stable
+          version: v1.7.1
 
       - run: forge build # Compile all Solidity sources
       - run: forge fmt --check # Enforce `forge fmt` formatting
-      - run: forge test -vvv # Unit + fuzz tests (1K runs, default profile)
+      - run: forge test --no-match-path test/gas/M3Gas.t.sol -vvv # Unit + fuzz tests (1K runs; M3Gas runs isolated below)
+
+      # T7.2: fail if any isolated MS1 gas row changes without updating snapshots/M3Gas.json.
+      - name: Gas snapshot check (T7.2)
+        run: forge test --match-path test/gas/M3Gas.t.sol --isolate
+        env:
+          FORGE_SNAPSHOT_CHECK: "true"
+
+      # The consoles encode calls from committed ABIs; fail if a contract changed without
+      # `pnpm abis:gen` being run and committed.
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Committed ABIs match the contracts
+        working-directory: .
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm abis:check
 
   # ─── Job 3: Contracts (invariants, slow) ─────────────────────────────────
   # Contract changes must additionally pass the invariant suite before merge.
@@ -109,7 +131,7 @@ jobs:
   #   - Reserve-buffer solvency invariants (M7)
   contracts-invariants:
     name: contracts (invariants)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: contracts
@@ -120,11 +142,324 @@ jobs:
 
       - uses: foundry-rs/foundry-toolchain@v1
         with:
-          version: stable
+          version: v1.7.1
 
-      # Only run tests under test/invariant/ — these are the property-based
-      # and invariant tests, not the unit tests (already covered above).
-      - name: Invariant and property fuzzing
-        run: forge test --match-path "test/invariant/**" -vvv
+      # Every invariant in the tree, wherever its file lives (ClaimTopicsRegistryInvariant is
+      # under test/registry/), at the [profile.ci.invariant] budget in foundry.toml.
+      - name: Invariants
+        run: forge test --match-test "^invariant_" -vvv
         env:
-          FOUNDRY_PROFILE: ci # → 1,000,000 fuzz runs (foundry.toml)
+          FOUNDRY_PROFILE: ci
+
+  # ─── Job 4: pq-core native crate ─────────────────────────────────────────
+  # The cryptographic core is vendored C compiled by our own build.rs, so the
+  # things that can go wrong are not things `cargo build` reports:
+  #
+  #   - vendored bytes drifting from the pinned upstream commit,
+  #   - a build that links but is subtly wrong and still self-verifies,
+  #   - the deterministic `kat` hooks reaching an optimised artefact.
+  #
+  # Each gets an explicit step below. The toolchain is pinned to the crate's
+  # rust-version so a clippy or rustfmt change upstream cannot turn this job red
+  # on an unrelated PR.
+  pq-native:
+    name: pq-native (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux
+            os: ubuntu-24.04
+          - platform: windows
+            os: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      # Python runs on both platforms, not just Linux: the vendoring checks below
+      # are Linux-only, but the S2-15 artefact scan must see the Windows cdylib
+      # and rlib too — those are different files with different linkers.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: dtolnay/rust-toolchain@1.81.0
+        with:
+          components: clippy, rustfmt
+
+      # The vendored tree is the crate's source of truth for the C. If it is not
+      # committed, every check below would be verifying something CI generated
+      # for itself, so fail loudly rather than silently passing.
+      - name: Vendored PQClean tree is committed
+        if: runner.os == 'Linux'
+        run: |
+          test -f packages/pq-core/native/vendor/pqclean/PROVENANCE.md || {
+            echo "::error::vendor/pqclean is not committed. Run scripts/vendor-pqclean.py and commit the result."
+            exit 1
+          }
+
+      # Compares every vendored byte, SHA-256 and Git blob ID against the objects
+      # in the pinned upstream commit. This is the check a self-attesting manifest
+      # cannot make: a manifest regenerated over tampered files agrees with itself.
+      - name: Verify vendored provenance against pinned upstream
+        if: runner.os == 'Linux'
+        run: python scripts/verify-vendor.py
+
+      # Re-vendoring must be a no-op. Catches a hand-edited vendor tree whose
+      # manifest was updated to match, and any Git filter (autocrlf) that would
+      # make the result depend on the machine it ran on.
+      - name: Re-vendoring is reproducible
+        if: runner.os == 'Linux'
+        run: |
+          python scripts/vendor-pqclean.py
+          if [ -n "$(git status --porcelain -- packages/pq-core/native/vendor)" ]; then
+            echo "::error::re-running the vendoring script changed the tree:"
+            git status --porcelain -- packages/pq-core/native/vendor
+            git diff -- packages/pq-core/native/vendor | head -50
+            exit 1
+          fi
+
+      - name: Format
+        working-directory: packages/pq-core/native
+        run: cargo fmt --check
+
+      - name: Clippy (warnings are errors)
+        working-directory: packages/pq-core/native
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Build (release)
+        working-directory: packages/pq-core/native
+        run: cargo build --locked --release
+
+      # S2-15/ADR 0007: the deterministic hooks must be absent from the artefact,
+      # not merely unreachable in it. The scan runs against the release build
+      # above, and its --self-test runs first so a scanner that matched nothing
+      # cannot pass by finding nothing. The linked cdylib is a weak witness on
+      # its own — an unexported Rust fn is dead-stripped from it even when
+      # compiled — so the rlib's object members and archive symbol index are
+      # what actually carry the proof.
+      - name: Deterministic KAT hooks are absent from the release artefacts
+        run: |
+          python scripts/verify-no-kat-symbols.py --self-test
+          python scripts/verify-no-kat-symbols.py packages/pq-core/native/target/release
+
+      # M1-Q05: the scan covers every release build, so also the Node addon and pqctl.
+      # Each has its own target directory and compiles its own copy of the core crate.
+      # That rlib is scanned with the linked file, for the reason given above.
+      - name: Deterministic KAT hooks are absent from the addon and pqctl
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            addon=rwa_vault_pq_napi.dll; tool=pqctl.exe
+          else
+            addon=librwa_vault_pq_napi.so; tool=pqctl
+          fi
+          for pair in "napi $addon" "pqctl $tool"; do
+            read -r crate linked <<< "$pair"
+            cargo build --locked --release --manifest-path "packages/pq-core/native/$crate/Cargo.toml"
+            out="packages/pq-core/native/$crate/target/release"
+            python scripts/verify-no-kat-symbols.py "$out"/deps/librwa_vault_pq_core*.rlib "$out/$linked"
+          done
+
+      # Debug and release both run: the FFI round-trips are the only thing that
+      # forces the linker to resolve the vendored C at all.
+      - name: Test (debug)
+        working-directory: packages/pq-core/native
+        run: cargo test --locked
+
+      - name: Test (release)
+        working-directory: packages/pq-core/native
+        run: cargo test --locked --release
+
+      # ADR 0007: an optimised build with `kat` must not compile. Because the
+      # guard is a compile_error!, a release build that succeeds is itself proof
+      # that `kat` was not in its resolved feature set — no separate assertion on
+      # the feature list is needed, and none could be as strong.
+      - name: kat feature is refused in an optimised build
+        if: runner.os == 'Linux'
+        working-directory: packages/pq-core/native
+        run: |
+          if cargo build --locked --release --features kat 2>/dev/null; then
+            echo "::error::the kat guard did not fire: a release build with --features kat succeeded"
+            exit 1
+          fi
+          echo "kat correctly refused in an optimised build"
+
+      # ADR 0003 differential oracle. It cannot be a dev-dependency — it vendors
+      # PQClean under the same symbol names, so linking both into one binary
+      # fails on MSVC and silently binds to one implementation on GNU ld. The
+      # comparison therefore runs across a process boundary. Direction 1 (the
+      # oracle's artefacts accepted by our build) ran in the test steps above;
+      # this is direction 2.
+      - name: Differential oracle (our artefacts checked by independent build)
+        if: runner.os == 'Linux'
+        working-directory: packages/pq-core/native
+        run: |
+          test -s target/differential/native-vectors.txt || {
+            echo "::error::the release test run did not emit native-vectors.txt"
+            exit 1
+          }
+          cargo run --locked --release --manifest-path oracle/Cargo.toml -- \
+            verify target/differential/native-vectors.txt
+
+  # ─── Job 5: pq-core WebAssembly and browser equivalence ─────────────────
+  pq-wasm:
+    name: pq-wasm (build, Chromium, cross-runtime, tsc)
+    runs-on: ubuntu-24.04
+    needs: pq-native
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: dtolnay/rust-toolchain@1.81.0
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Install pinned wasm-pack
+        run: cargo install wasm-pack --version 0.13.1 --locked
+
+      # Source E only: the committed golden keys. pq-conformance adds the published sets.
+      - name: Emit the native half of the cross-runtime cases
+        working-directory: packages/pq-core/native
+        run: >-
+          cargo run --locked --release --example cross_runtime --
+          emit ../browser-tests/artifacts E
+
+      - name: Build web package with no unresolved symbols
+        working-directory: packages/pq-core
+        env:
+          WASM32_UNKNOWN_UNKNOWN_CLANG: clang
+          RUSTFLAGS: "-C link-arg=--error-unresolved-symbols"
+        run: wasm-pack build native --target web --out-dir ../pkg --release --locked
+
+      - name: WASM C preprocessor uses no host headers
+        run: python scripts/verify-wasm-preprocessor.py
+
+      - name: WASM imports no C runtime from the host
+        run: >-
+          python scripts/verify-wasm-imports.py
+          packages/pq-core/native/target/wasm32-unknown-unknown/release/rwa_vault_pq_core.wasm
+
+      # The browser artefact is shipped to end users, so it gets the same S2-15
+      # scan as the native release build.
+      - name: Deterministic KAT hooks are absent from the WASM artefact
+        run: >-
+          python scripts/verify-no-kat-symbols.py
+          packages/pq-core/native/target/wasm32-unknown-unknown/release/rwa_vault_pq_core.wasm
+          packages/pq-core/pkg/rwa_vault_pq_core_bg.wasm
+
+      # The browser run also starts the TypeScript loader that the apps use, from dist/.
+      - name: TypeScript package compiles
+        run: pnpm --filter @rwa-vault/pq-core build
+
+      - name: Browser runs the golden vectors, checks native and answers
+        run: node packages/pq-core/browser-tests/run.mjs
+
+      - name: Native checks what the browser produced
+        working-directory: packages/pq-core/native
+        run: >-
+          cargo run --locked --release --example cross_runtime --
+          verify ../browser-tests/artifacts
+
+      # The packages the node job leaves out: they need pkg/ from the step above.
+      - name: pq-core and its dependents typecheck and build
+        run: |
+          pnpm -r --filter '...@rwa-vault/pq-core' run typecheck
+          pnpm -r --filter '...@rwa-vault/pq-core' run build
+
+      # Needs the Rust toolchain, and the types build from above.
+      - name: Build the native addon
+        run: pnpm pq:addon
+
+      # pq-core's own tests need the addon. The ops console's (AC-11..14) need pkg/: with CI
+      # set, its WASM clause-1 test fails rather than skips if pkg/ is missing.
+      - name: pq-core and its dependents pass their tests
+        run: pnpm -r --filter '...@rwa-vault/pq-core' run test
+
+      - name: Onboarding and custodian command tests (T6.1a, T8)
+        run: |
+          pnpm test:onboard
+          pnpm test:custodian
+
+  # ─── Job 6: pq-core conformance (T4) ─────────────────────────────────────
+  # Runs the published vector sets and the golden vectors on every runtime. It is
+  # the only job that builds with `kat`, under the ADR 0007 acknowledged override
+  # and in its own target directory, and it publishes a report, never a binary.
+  # The release artefacts are built and scanned in pq-native and pq-wasm.
+  pq-conformance:
+    name: pq-conformance (published vectors, report)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive # forge-std, for the Foundry golden-vector test
+
+      - uses: dtolnay/rust-toolchain@1.81.0
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.7.1
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Install pinned wasm-pack
+        run: cargo install wasm-pack --version 0.13.1 --locked
+
+      # A cache hit is not trusted: the fetch step re-hashes every file against the manifest.
+      - name: Cache published vectors
+        uses: actions/cache@v4
+        with:
+          path: packages/pq-core/vectors/fetched
+          key: pq-vectors-${{ hashFiles('packages/pq-core/vectors/manifest.json') }}
+
+      - name: Fetch published vectors and check every hash
+        run: pnpm --filter @rwa-vault/pq-core vectors:fetch
+
+      - name: Fetcher and report tests (a changed byte and an empty source must fail)
+        run: pnpm --filter @rwa-vault/pq-core test:scripts
+
+      - name: Build the web package
+        working-directory: packages/pq-core
+        env:
+          WASM32_UNKNOWN_UNKNOWN_CLANG: clang
+          RUSTFLAGS: "-C link-arg=--error-unresolved-symbols"
+        run: wasm-pack build native --target web --out-dir ../pkg --release --locked
+
+      # The addon script imports the built types.
+      - name: Build the addon and the TypeScript package
+        run: |
+          pnpm --filter @rwa-vault/types build
+          pnpm pq:addon
+          pnpm --filter @rwa-vault/pq-core build
+
+      - name: Conformance suite
+        run: pnpm --filter @rwa-vault/pq-core test:conformance
+
+      - name: Upload the conformance report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pq-conformance-report
+          path: packages/pq-core/reports/conformance/
+          if-no-files-found: error

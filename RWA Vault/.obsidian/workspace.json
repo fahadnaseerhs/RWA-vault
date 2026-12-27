@@ -1,0 +1,228 @@
+{
+  "main": {
+    "id": "33d53c823a10cee8",
+    "type": "split",
+    "children": [
+      {
+        "id": "8ad32ebce76c6944",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "d66edf5efd00f985",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "Project Memory/Decisions Register.md",
+                "mode": "source",
+                "source": false
+              },
+              "icon": "lucide-file",
+              "title": "Decisions Register"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "vertical"
+  },
+  "left": {
+    "id": "ecf1fbb363b3a135",
+    "type": "split",
+    "children": [
+      {
+        "id": "94d6f77554ec8192",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "02ba4c29d3d44df1",
+            "type": "leaf",
+            "state": {
+              "type": "file-explorer",
+              "state": {
+                "sortOrder": "alphabetical",
+                "autoReveal": false,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-folder-closed",
+              "title": "Files"
+            }
+          },
+          {
+            "id": "78b9cbc53d85a046",
+            "type": "leaf",
+            "state": {
+              "type": "search",
+              "state": {
+                "query": "",
+                "matchingCase": false,
+                "explainSearch": false,
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical"
+              },
+              "icon": "lucide-search",
+              "title": "Search"
+            }
+          },
+          {
+            "id": "a9fc5abf01e33d86",
+            "type": "leaf",
+            "state": {
+              "type": "bookmarks",
+              "state": {
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-bookmark",
+              "title": "Bookmarks"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "horizontal",
+    "width": 300
+  },
+  "right": {
+    "id": "d7f4aab48ccf4b4d",
+    "type": "split",
+    "children": [
+      {
+        "id": "d61297088d9df620",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "e1332525075d685c",
+            "type": "leaf",
+            "state": {
+              "type": "backlink",
+              "state": {
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical",
+                "showSearch": false,
+                "searchQuery": "",
+                "backlinkCollapsed": false,
+                "unlinkedCollapsed": true
+              },
+              "icon": "links-coming-in",
+              "title": "Backlinks"
+            }
+          },
+          {
+            "id": "fd92f50bf0d0206b",
+            "type": "leaf",
+            "state": {
+              "type": "outgoing-link",
+              "state": {
+                "linksCollapsed": false,
+                "unlinkedCollapsed": true
+              },
+              "icon": "links-going-out",
+              "title": "Outgoing links"
+            }
+          },
+          {
+            "id": "ba1eefebd37a4614",
+            "type": "leaf",
+            "state": {
+              "type": "tag",
+              "state": {
+                "sortOrder": "frequency",
+                "useHierarchy": true,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-tags",
+              "title": "Tags"
+            }
+          },
+          {
+            "id": "44e30a214d8fd9d0",
+            "type": "leaf",
+            "state": {
+              "type": "all-properties",
+              "state": {
+                "sortOrder": "frequency",
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-archive",
+              "title": "All properties"
+            }
+          },
+          {
+            "id": "ba48f41348368c9b",
+            "type": "leaf",
+            "state": {
+              "type": "outline",
+              "state": {
+                "followCursor": false,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-list",
+              "title": "Outline"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "horizontal",
+    "width": 300,
+    "collapsed": true
+  },
+  "left-ribbon": {
+    "hiddenItems": {
+      "switcher:Open quick switcher": false,
+      "graph:Open graph view": false,
+      "canvas:Create new canvas": false,
+      "daily-notes:Open today's daily note": false,
+      "templates:Insert template": false,
+      "command-palette:Open command palette": false,
+      "bases:Create new base": false
+    }
+  },
+  "active": "d66edf5efd00f985",
+  "lastOpenFiles": [
+    "Module 3 - Registry & Compliance/Questions/Q29 - Which IdentityRegistry agent model after the PR 5 merge.md",
+    "Project Memory/Git & GitHub Workflow.md",
+    "Project Memory/How to Explain Things to Me.md",
+    "Project Memory/Decisions Register.md",
+    "00 Dashboard - Project Command Center.md",
+    "Module 1 - PQ Core/Decisions/Open Questions for Fahad.md",
+    "Module 1 - PQ Core/Decisions/Decisions Log.md",
+    "Module 3 - Registry & Compliance/Algorithms/Decision Algorithms - for Fahad.md",
+    "Module 3 - Registry & Compliance/Questions/Q28 - Six or seven ERC-3643 acceptance guarantees.md",
+    "Module 1 - PQ Core/Tasks/T5 - Benchmarks.md",
+    "Module 3 - Registry & Compliance/Threads/Thread - T6.1b Console Page.md",
+    "Module 1 - PQ Core/Algorithms/Byte Contract and Sizes.md",
+    "Module 1 - PQ Core/Algorithms",
+    "Module 1 - PQ Core/Decisions",
+    "Module 1 - PQ Core/M1 Stage 7 - Release gate.md",
+    "Module 1 - PQ Core/M1 Stage 6 - ETHFALCON dispute verifier.md",
+    "Module 1 - PQ Core/M1 Stage 5 - Benchmarks.md",
+    "Module 1 - PQ Core/M1 Stage 4 - Conformance.md",
+    "Module 1 - PQ Core/M1 Stage 3 - Runtime adapters.md",
+    "Module 1 - PQ Core/M1 Stage 2 - Full algorithm matrix.md",
+    "Module 1 - PQ Core/M1 Stage 1 - Crate skeleton and Falcon slice.md",
+    "Module 1 - PQ Core/M1 Stage 0 - Decision follow-through.md",
+    "Module 1 - PQ Core/Tasks/T6 - ETHFALCON dispute verifier.md",
+    "Module 1 - PQ Core/Tasks/T7 - Release gate.md",
+    "Module 1 - PQ Core/Tasks/T4 - Conformance.md",
+    "Module 1 - PQ Core/Threads/Thread - T3 Runtime adapters.md",
+    "Module 1 - PQ Core/Tasks/T3 - Runtime adapters.md",
+    "Module 1 - PQ Core/Tasks/T2 - Full algorithm matrix.md",
+    "Module 1 - PQ Core/Tasks/T3 - Runtime adapters.md.tmp.20428.17c09746ac74",
+    "Module 1 - PQ Core/Decisions/Decisions Log.md.tmp.20428.990f20e7c8bd",
+    "Module 1 - PQ Core/Decisions/Open Questions for Fahad.md.tmp.20428.e72a2fd1b179",
+    "Module 1 - PQ Core/Questions/Q02 - Does the contract test run in Node only.md.tmp.20428.32a37229ca0e",
+    "Module 1 - PQ Core/Questions/Q01 - Where do the prebuilt addon binaries live.md.tmp.20428.bd037b81af5f",
+    "Module 1 - PQ Core/Specs",
+    "Module 1 - PQ Core/Threads/Rounds",
+    "Module 1 - PQ Core/Threads",
+    "Untitled.canvas"
+  ]
+}

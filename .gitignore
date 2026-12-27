@@ -55,6 +55,12 @@ contracts/broadcast/*/31337/
 target/
 # wasm-pack output directory for the browser signer build.
 packages/pq-core/pkg/
+# Binary fixtures exchanged by the Stage 1 native/browser acceptance test.
+packages/pq-core/browser-tests/artifacts/
+# Conformance vectors are fetched by checksum, never committed (ADR 0009, S4-01).
+packages/pq-core/vectors/fetched/
+# Conformance reports are force-added per release only (S4-16).
+packages/pq-core/reports/
 
 # ─── Python (eval/, M11) ───────────────────────────────────────────────────
 # The venv itself is machine-specific and can be huge (jupyter alone pulls in
@@ -91,3 +97,28 @@ Thumbs.db
 # Office creates ~$ lock files when a document is open. These are transient
 # and should never be committed. (Relevant because docs/ contains .docx files.)
 ~$*
+
+# Scratch PDF/PNG renders produced while iterating on the Module 1 manual.
+# Regenerable from the .docx; roughly 30 MB across revisions, so not committed.
+docs/.qa_module1*/
+
+# PowerPoint autosave copies.
+*[[]Autosaved[]].pptx
+
+# ─── M3 local deployments ─────────────────────────────────────────────────
+# T5.1: the anvil deployment file changes every run; testnet files are committed.
+contracts/deployments/31337.json
+# Owner calls waiting for the multisig (T5.2), rewritten by DeployM3 and OnboardAsset.
+contracts/deployments/*.owner-calls.json
+# Left behind only when a contract test fails part-way.
+contracts/deployments/test-*.json
+
+# ─── M3 onboarding (T6.1a) ────────────────────────────────────────────────
+# Stage-1 verified files and the devnet fixture custodian's private key. The public
+# key and its hash (contracts/script/input/custodian.*) are committed; the key is not.
+contracts/.onboard/
+# The pq-core napi addon is a per-platform build output (`pnpm pq:addon`).
+packages/pq-core/*.node
+
+# Stale embedded onchain-id checkout (ADR 0031 vendors it under src/vendor). Not tracked.
+contracts/lib/onchain-id/

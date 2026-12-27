@@ -1,0 +1,10 @@
+{
+  "admit_first": "116835",
+  "admit_reattestation": "64183",
+  "freeze": "32407",
+  "mint_existing_holder": "169789",
+  "mint_new_holder": "203989",
+  "register": "95132",
+  "submit_attestation_first": "140160",
+  "transfer_existing_holder": "156009"
+}
