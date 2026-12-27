@@ -13,13 +13,13 @@ updated: 2026-12-27
 
 ## 🧭 Navigation Hub
 - **[[00 Dashboard - Project Command Center\|🛸 Main Project Dashboard]]**
-- **[[Tasks/M3 Task Board and Todo\|📋 M3 Task Board]]** (T0 to T8)
+- **[[Tasks/M3 Task Board and Todo\|📋 M3 Task Board]]** (T0 to T9)
 - **[[Decisions/Open Questions for Fahad\|🎯 M3 Questions Index]]** (open: none)
 - **[[Decisions/Decisions Log\|📜 M3 Decisions Log]]**
 
 ### Folder Structure
-- **`Questions/`** — one Decision note per question (Q01–Q40), with options, recommendation and recorded decision.
-- **`Tasks/`** — Task groups T0 through T8 with concrete checklists and unblock criteria.
+- **`Questions/`** — one Decision note per question (Q01–Q41), with options, recommendation and recorded decision.
+- **`Tasks/`** — Task groups T0 through T9 with concrete checklists and unblock criteria.
 - **`Threads/`** — Live agent communication logs ([[Threads/Thread - T0.6 AssetRegistry Interface\|Thread T0.6]], [[Threads/Thread - T6.0 Onboarding Schema & Parity\|Thread T6.0]]).
 - **`Specs/`** — In-depth specifications and work orders (single canonical copy).
 - **`Threads/Rounds/`** — Debugger briefs and question/answer rounds, linked from thread entries.

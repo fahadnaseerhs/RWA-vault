@@ -15,7 +15,7 @@ updated: 2026-11-28
   ├── M0 Foundation & Devnet       : 🟡 57% Done (4/7 tasks)
   ├── M1 Post-Quantum Core         : 🔵 70% Done (71/102 tasks; Stages 0–4 complete, Stage 5 ready)
   ├── M2 PQ-PKI & Envelope Codec   : 🟠 10% Skeleton (PqEnvelope type & condition list exist)
-  ├── M3 Registry & Compliance     : 🔵 T1–T4 done; T0, T5, T6 in progress; T7, T8 specified
+  ├── M3 Registry & Compliance     : ⏸️ Closed for now; full practice rehearsal passed; dashboard and public deployment later
   └── M4 Vault Accounting          : ⬜ 0% Not Started (Queued for Sprint 3)
 
 [Phase 2: Investment Path (W7–W11)] ──────────────────────► MS2 Gate: PKR 5,000 deposit → offline Merkle proof
@@ -99,7 +99,7 @@ updated: 2026-11-28
 ---
 
 ### M3 — Registry & Compliance (`contracts/src/`, `packages/types`)
-- **True Status:** 🔵 Contracts, onboarding command and console page exist. Not ready for MS1: the screens and the public deployment remain.
+- **True Status:** ⏸️ Closed for now (Q41). Contracts and all seven screens work in Fahad's practice rehearsal, 2026-12-27. Not on the public network yet.
 - **Decisions:** all Module 3 questions decided. → [[Decisions/Open Questions for Fahad|Index]]
 - **Code Census:**
   - ERC-3643 interface suite in `contracts/src/` (8 interfaces, 497 lines).
@@ -107,11 +107,11 @@ updated: 2026-11-28
   - Identity layer: `ClaimTopicsRegistry`, `TrustedIssuersRegistry`, `IdentityRegistryStorage`, `IdentityRegistry` (898 lines production).
   - 9 copy-vendored onchain-id files with PROVENANCE.json + DIGESTS.sha256 (ADR 0031).
   - 334 contract tests in the last full run (Coder, 2026-12-27); the Arbitrum Sepolia fork test passed separately.
-  - Screens: `apps/ops-console` (lot, approve, freeze, deploy), `apps/gold-registry`, `packages/ui`. Not built: custodian desk (S1), owner approvals (S5).
+  - Screens: `apps/ops-console` (lot, approve, freeze, owners, deploy), `apps/custodian-desk`, `apps/gold-registry`, `packages/ui`.
   - AssetRegistry interface: `IAssetRegistry.sol` (259 lines, 12 views, 3 agent, 7 owner, 11 events, 21 errors, 22 selectors).
   - Reserve seam interface: `IReserveAttestationSource.sol` (52 lines).
   - Types & Schema: `packages/types/src/onboarding.ts` (394 lines) + parity tests (318 lines).
-- **Immediate Task Board:** [[Tasks/M3 Task Board and Todo|M3 Task Board]]. Next: Debugger re-check of 21a and 21b.
+- **Immediate Task Board:** [[Tasks/M3 Task Board and Todo|M3 Task Board]]. Next: T9 connected dashboard.
 
 ---
 

@@ -66,6 +66,7 @@ updated: 2026-12-25
 | M3-Q38 | Slip book protocol deferred until after the demo and after February 2027; stage 1 stays now (2026-12-26) — [[Q38 - When do we build the slip book protocol]] | none |
 | M3-Q39 | A Deploy screen; rehearsal and deployment both through screens (2026-12-27) — [[Q39 - Are the contracts deployed by a command or a screen]] | none |
 | M3-Q40 | One public copy, kept and improved; no trial copy (changed 2026-12-27) — [[Q40 - Do we deploy a test copy to the public network first]] | none |
+| M3-Q41 | Connected dashboard before the public deployment; Module 3 closed for now (2026-12-27) — [[Q41 - Is the dashboard built before the public deployment]] | none |
 
 ## 🔎 Audits
 - [[2026-10-27 - Decision Conflict Audit]]

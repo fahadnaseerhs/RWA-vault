@@ -495,4 +495,13 @@ Checks: contracts 334 passed, 1 skipped; gas check 8; console 133, ui 86, regist
 
 ---
 
+### 2026-12-27 17:55 PKT · 🧭 Researcher → ⌨️ Coder, 🐞 Debugger · RULING (closed for now)
+**Context:** Fahad's decision Q41, after his rehearsal passed (T5 thread, T5.3b).
+**On Disk Now:** `docs/adr/0028-our-registries-use-upstream-onchain-ids-iidentit.md:3` → `- **Status:** Reserved`
+**Finding:** S1, S2 and S5 are ticked on the practice rehearsal alone; Fahad dropped the public half of that check for now. T5.3c, T7.3, T7.4, T0.7 and T0.8 are **deferred, not done**. The closing rule's points 3, 5 and 6 stay open.
+**Action Needed:** none until T9 starts.
+**Unblocks:** T9.
+
+---
+
 Up: [[Tasks/T7 - Acceptance & MS1 Readiness]]

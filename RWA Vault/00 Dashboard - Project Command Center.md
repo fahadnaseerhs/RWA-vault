@@ -38,15 +38,14 @@ None.
 
 | Task / Feature | Active Agent & State | Current File / Focus | Active Discussion Thread |
 |---|---|---|---|
-| **S5 owner approvals (T6.4)** | ⌨️ Coder | Work order task 23 | [[Module 3 - Registry & Compliance/Threads/Thread - T5 Wiring & Deployment\|Thread T5]] |
-| **T8.3 Custodian screen** | ⌨️ Coder | screen S1, work order task 22 | [[Module 3 - Registry & Compliance/Threads/Thread - T8 Custodian Attestation Portal\|Thread T8]] |
+| **T9 connected dashboard** | ⌨️ Coder, when Fahad says start | [[Module 3 - Registry & Compliance/Specs/T9 - Connected Dashboard Research\|Research]] | [[Module 3 - Registry & Compliance/Threads/Thread - T9 Connected Dashboard\|Thread T9]] |
 
 ---
 
 ## 📋 Open Actions for Fahad
-1. Commit and push the Module 3 work (21a and 21b have passed).
-2. Rehearse the whole flow on a fork through the screens (T5.3b), once S1 and S5 are built.
-3. Accept the Module 3 decision records when the Researcher has written them (T7.3).
+1. Commit and push the closing notes of Module 3, and merge its pull request.
+2. Say when the Coder may start T9.
+3. After T9: public deployment (T5.3c), then accept the decision records (T7.3).
 
 ---
 

@@ -10,6 +10,8 @@ updated: 2026-12-27
 ---
 
 ### 2026-12-27
+- **2026-12-27:** Module 3 closed for now (Q41). Public deployment deferred until the connected dashboard (T9) is built; its research shows the deployment can go from 13 transactions to 1. → [[Thread - T9 Connected Dashboard|Thread T9]]
+- **2026-12-27:** T5.3b done: Fahad rehearsed the whole M3 flow through the screens with real MetaMask; 999.9 Zaiver minted on the practice copy. → [[Threads/Thread - T5 Wiring & Deployment|Thread T5]]
 - **2026-12-27:** M3 contract bytecode made the same on every computer (task 23a); confirmed in a clean clone, waiting for a GitHub run. → [[Threads/Thread - T5 Wiring & Deployment|Thread T5]]
 - **2026-12-27:** M3 custodian desk (S1, task 22) and owner actions (S5, task 23) built; one lot went from weighing to minted tokens by screens only, on local copies with practice and Arbitrum Sepolia settings; waiting for the Debugger. → [[Threads/Thread - T8 Custodian Attestation Portal|Thread T8]]
 - **2026-12-27:** M1 T4 Conformance done, Researcher VERIFY ✅; ADR 0032 accepted by Fahad. → [[Threads/Thread - T4 Conformance|Thread T4]]

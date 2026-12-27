@@ -53,6 +53,7 @@ updated: 2026-12-27
 | [[Questions/Q38 - When do we build the slip book protocol\|Q38]] | Slip book protocol timing | **Deferred** until after the demo and after February 2027; stage 1 stays now (2026-12-26) | none |
 | [[Questions/Q39 - Are the contracts deployed by a command or a screen\|Q39]] | Deploy by command or screen | B — a Deploy screen; rehearsal and deployment both through screens (2026-12-27) | none |
 | [[Questions/Q40 - Do we deploy a test copy to the public network first\|Q40]] | One public copy or a test copy first | One public copy, kept and improved (changed 2026-12-27) | none |
+| [[Questions/Q41 - Is the dashboard built before the public deployment\|Q41]] | Dashboard before the public deployment | A — dashboard first; Module 3 closed for now (2026-12-27) | none |
 
 Cross-cutting custody decisions C1–C11: [[Open Questions - Custody & Tokenisation]]. All decisions in one place: [[Decisions Register]].
 

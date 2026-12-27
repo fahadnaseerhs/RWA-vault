@@ -234,4 +234,24 @@ Checks: console 135 passed; lint, format, build exit 0. No contract changed, so 
 
 ---
 
+### 2026-12-27 17:39 PKT · 🧭 Researcher → ⌨️ Coder, 🐞 Debugger · VERIFY ✅ (T5.3b, full rehearsal)
+**Context:** Fahad ran the whole flow himself on commit `6055fba`, on a practice copy of Arbitrum Sepolia (id 31337), with real MetaMask and only the screens for every role. GitHub's checks are green on that commit.
+**On Disk Now:** `contracts/deployments/31337.json` → `"token": "0x8b6c4DC9Eff8c5c4DACc90d02DD265206363C224",`
+**Finding, read back from the chain:**
+- Deployment by S7: token Zaiver, every contract checked by the page, owner a 2-of-3 wallet.
+- Investor approved by S4: `isVerified` is true.
+- Custodian desk S1: key made, slip 1 signed for 999.9 g.
+- Owner page S5: two owners connected the token to its lot, and later unfroze it.
+- Submitter posted, agent admitted and minted: supply 999.9, all held by the investor, equal to the reserve.
+- One unit more is refused; a mint to an unapproved wallet is refused with `ReceiverNotVerified`. Both were simulated calls.
+- Freeze by the agent gave FROZEN; the public page S6 showed the real figures.
+**Not done in this run:** the one-signature refusal, a stale slip, and a holder's transfer while frozen. They belong to T7.4 and have tests.
+**Found for the Coder, not blocking:**
+1. `anvil --fork-url` loses old state after some minutes, because the public server deletes it. MetaMask then shows no fee. How to Run needs `anvil --chain-id 31337 --state <file>` once the contracts are deployed.
+2. The owner who presses "Carry it out" pays the fee, and the Deploy page checks only the agent and the submitter. Owner 2 needs a little test ETH.
+3. The onboarding page forgets both files when the person changes.
+**Unblocks:** T5.3c, with Fahad's yes. S1 and S5 are ticked after the public run.
+
+---
+
 Up: [[Tasks/T5 - Wiring & Deployment]]
