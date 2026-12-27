@@ -54,7 +54,11 @@ it("freezes a LIVE lot after a reason and a preview", async () => {
   fireEvent.click(button());
   fireEvent.click(screen.getByRole("button", { name: "Freeze it now" }));
   await waitFor(() =>
-    expect(freeze).toHaveBeenCalledWith(assetIdOf("gold-lot-002"), "Vault inspection"),
+    expect(freeze).toHaveBeenCalledWith(
+      assetIdOf("gold-lot-002"),
+      "Vault inspection",
+      expect.any(Function),
+    ),
   );
   await screen.findByText("FROZEN");
   await screen.findByText(/Only the owners can make it LIVE again/);

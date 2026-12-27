@@ -8,29 +8,37 @@ import {
   type TextareaHTMLAttributes,
 } from "react";
 import { shorten } from "./format.js";
+import { GrainMoon, MoonMark } from "./moon.js";
 
 /**
  * The frame of every screen: the name, which network it is on, one large heading.
  * `network` always says that this is a test network and that the custodian is simulated.
+ * `moon` adds the large moon beside the heading: public and investor pages only.
  */
 export function Page({
   area,
   network,
   title,
+  moon = false,
   children,
 }: {
   area?: string;
   network: string;
   title: string;
+  moon?: boolean;
   children: ReactNode;
 }) {
   return (
     <div className="q-page">
       <header className="q-masthead">
-        <p className="q-name">QORA{area && <span className="q-area"> {area}</span>}</p>
+        <p className="q-name">
+          <MoonMark />
+          Moonlight{area && <span className="q-area"> {area}</span>}
+        </p>
         <p className="q-network">{network}</p>
       </header>
       <main>
+        {moon && <GrainMoon />}
         <h1>{title}</h1>
         {children}
       </main>
@@ -38,7 +46,7 @@ export function Page({
   );
 }
 
-/** `main` is the one gold button of a page; everything else is `second`. */
+/** `main` is the one silver button of a page; everything else is `second`. */
 export const Button = forwardRef<
   HTMLButtonElement,
   ButtonHTMLAttributes<HTMLButtonElement> & { kind?: "main" | "second" | "text" }
@@ -109,7 +117,7 @@ export function Tick({
   );
 }
 
-/** Numbered steps. Only the current one is gold. */
+/** Numbered steps. Only the current one is moon white. */
 export function StepList({ steps, current }: { steps: readonly string[]; current: number }) {
   return (
     <ol className="q-steps" aria-label="Steps">

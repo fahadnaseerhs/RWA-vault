@@ -10,7 +10,10 @@ export interface ApprovalRequest {
   readonly identity: Address;
   /** ISO 3166-1 number, added by the officer. */
   readonly country?: number;
+  /** The officer's signature of the claim, for the identity. */
   readonly signature?: Hex;
+  /** The officer's signature of this wallet, identity and country, for the agent. */
+  readonly approval?: Hex;
 }
 
 export type ParsedRequest = { readonly request: ApprovalRequest } | { readonly problem: string };
@@ -25,6 +28,7 @@ export function requestLink(base: string, r: ApprovalRequest): string {
   });
   if (r.country !== undefined) q.set("country", String(r.country));
   if (r.signature) q.set("signature", r.signature);
+  if (r.approval) q.set("approval", r.approval);
   return `${base}${PAGE}?${q}`;
 }
 
@@ -33,6 +37,8 @@ export function countryNumber(text: string): number | undefined {
   const n = /^\d{1,3}$/.test(text.trim()) ? Number(text) : 0;
   return n > 0 ? n : undefined;
 }
+
+const isSignature = (text: string) => isHex(text) && text.length === 132;
 
 /** Reads a whole link or just its `#…` part; undefined when it carries no request. */
 export function parseRequest(link: string): ParsedRequest | undefined {
@@ -43,6 +49,7 @@ export function parseRequest(link: string): ParsedRequest | undefined {
   const wallet = q.get("wallet") ?? "";
   const identity = q.get("identity") ?? "";
   const signature = q.get("signature");
+  const approval = q.get("approval");
   const countryText = q.get("country");
   const country = countryText === null ? undefined : countryNumber(countryText);
   if (
@@ -50,7 +57,8 @@ export function parseRequest(link: string): ParsedRequest | undefined {
     !isAddress(wallet) ||
     !isAddress(identity) ||
     (countryText !== null && country === undefined) ||
-    (signature !== null && !(isHex(signature) && signature.length === 132))
+    (signature !== null && !isSignature(signature)) ||
+    (approval !== null && !isSignature(approval))
   ) {
     return { problem: "This link is not complete. Ask for it again and copy all of it." };
   }
@@ -61,6 +69,7 @@ export function parseRequest(link: string): ParsedRequest | undefined {
       identity,
       ...(country !== undefined && { country }),
       ...(signature !== null && { signature: signature as Hex }),
+      ...(approval !== null && { approval: approval as Hex }),
     },
   };
 }

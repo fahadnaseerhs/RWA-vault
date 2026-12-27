@@ -1,5 +1,5 @@
 /*
- * The look of every QORA screen (vault: Screen Design Guide §1). This is the only file in the
+ * The look of every Moonlight screen (vault: Screen Design Guide §1). This is the only file in the
  * repository that may name a colour or a font (AC-UI-1). Colours are written as six-digit hex
  * so that contrast.test.ts can check each text colour against the background (AC-UI-2).
  */
@@ -7,24 +7,25 @@
 @import "@fontsource-variable/dm-sans/index.css";
 
 :root {
+  /* A dark night, moon white, and silver between them. */
   --q-background: #000000;
-  --q-text: #ffffff;
-  --q-text-second: #b5b5b5;
+  --q-text: #f7f9fc;
+  --q-text-second: #aab2bf;
   /* Separates; carries no meaning, so it may be faint. */
-  --q-line: #383838;
+  --q-line: #323844;
   /* Edges of things you can use: at least 3:1. */
-  --q-edge: #858585;
+  --q-edge: #7d8797;
 
-  /* Gold itself, the main button and the current step. Nothing else. */
-  --q-gold: #d9b14a;
-  --q-gold-bright: #fae3a0;
-  --q-gold-dim: #7a6029;
+  /* The light on the bar and the moon, the main button and the current step. Nothing else. */
+  --q-silver: #c6cedb;
+  --q-silver-bright: #ffffff;
+  --q-silver-dim: #566072;
 
-  --q-live: #62d48f;
-  --q-pending: #b5b5b5;
-  --q-frozen: #8ab8ff;
-  --q-warning: #ff9a4d;
-  --q-error: #ff7d78;
+  --q-live: #7ed9b4;
+  --q-pending: #aab2bf;
+  --q-frozen: #86b4ff;
+  --q-warning: #f3a683;
+  --q-error: #ff8590;
 
   --q-font-heading: "Bodoni Moda Variable", "Bodoni MT", Didot, serif;
   --q-font: "DM Sans Variable", system-ui, sans-serif;
@@ -122,6 +123,35 @@ a {
   letter-spacing: 0.02em;
 }
 
+.q-moon-mark {
+  width: 1.05em;
+  height: 1.05em;
+  margin-right: 0.5em;
+  vertical-align: -0.16em;
+  fill: var(--q-silver-bright);
+}
+
+/* Beside the heading, in space that is empty anyway: it pushes nothing. */
+main:has(> .q-moon) {
+  position: relative;
+}
+
+.q-moon {
+  position: absolute;
+  z-index: -1;
+  top: calc(var(--q-2) * -1);
+  right: 0;
+  width: clamp(2.75rem, 10vw, 8.5rem);
+  aspect-ratio: 1;
+}
+
+/* No empty space is left beside the heading here. */
+@media (max-width: 22rem) {
+  .q-moon {
+    display: none;
+  }
+}
+
 .q-area {
   font-weight: 400;
   letter-spacing: 0;
@@ -148,14 +178,14 @@ a {
 }
 
 .q-button-main:enabled {
-  border-color: var(--q-gold);
-  background: var(--q-gold);
+  border-color: var(--q-silver);
+  background: var(--q-silver);
   color: var(--q-background);
 }
 
 .q-button-main:enabled:hover {
-  border-color: var(--q-gold-bright);
-  background: var(--q-gold-bright);
+  border-color: var(--q-silver-bright);
+  background: var(--q-silver-bright);
 }
 
 .q-button-second:enabled:hover {
@@ -265,22 +295,14 @@ a {
   color: var(--q-text-second);
 }
 
-.q-steps .is-done {
-  color: var(--q-text);
-}
-
 .q-steps .is-current {
-  border-top-color: var(--q-gold);
-  color: var(--q-gold);
-  font-weight: 500;
+  border-top-color: var(--q-silver-bright);
+  color: var(--q-silver-bright);
+  font-weight: 600;
 }
 
 .q-step-number {
   min-width: 1ch;
-}
-
-.q-step-done {
-  color: var(--q-text-second);
 }
 
 /* ── States ────────────────────────────────────────────────────────────── */
@@ -447,15 +469,15 @@ a {
   width: 0.625rem;
   height: 0.625rem;
   margin-right: 0.625rem;
-  background: var(--q-gold);
+  background: var(--q-silver);
 }
 
 .q-key-dim {
-  background: var(--q-gold-dim);
+  background: var(--q-silver-dim);
 }
 
 .q-key-all {
-  background: linear-gradient(90deg, var(--q-gold) 50%, var(--q-gold-dim) 50%);
+  background: linear-gradient(90deg, var(--q-silver) 50%, var(--q-silver-dim) 50%);
 }
 
 @media (max-width: 40rem) {

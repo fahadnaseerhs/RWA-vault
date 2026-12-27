@@ -31,12 +31,31 @@ export function PublicNote({ chainId }: { chainId: number }) {
   );
 }
 
+/** On a page that shows figures from the chain, when it can no longer read them. */
+export function Unread() {
+  return (
+    <Problem>
+      The chain cannot be reached, so what you see may be out of date. This page tries again by
+      itself.
+    </Problem>
+  );
+}
+
 /** The transaction just sent, with its explorer page where the network has one. */
-export function Sent({ chainId, hash }: { chainId: number; hash: Hex | undefined }) {
+export function Sent({
+  chainId,
+  hash,
+  waiting = false,
+}: {
+  chainId: number;
+  hash: Hex | undefined;
+  /** Not in a block yet. */
+  waiting?: boolean;
+}) {
   if (!hash) return null;
   return (
     <DataList label="Sent">
-      <DataRow name="Sent">
+      <DataRow name="Sent" note={waiting && "Waiting for the network to confirm it"}>
         <HexValue value={hash} what="transaction" href={explorerUrl(chainId, "tx", hash)} />
       </DataRow>
     </DataList>

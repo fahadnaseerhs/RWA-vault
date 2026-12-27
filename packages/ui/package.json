@@ -2,7 +2,7 @@
   "name": "@rwa-vault/ui",
   "version": "0.0.1",
   "private": true,
-  "description": "The one look of every QORA screen: colours, fonts and shared components (Screen Design Guide). Apps import it and define no colour or font of their own.",
+  "description": "The one look of every Moonlight screen: colours, fonts and shared components (Screen Design Guide). Apps import it and define no colour or font of their own.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

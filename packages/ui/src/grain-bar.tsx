@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "./components.js";
 import { BAR_ASPECT, brightGrains, layGrains, type Grain } from "./grains.js";
+import { cssColour, paintGrain } from "./paint.js";
 
 /**
  * - `live`: grains move a little.
@@ -12,17 +13,10 @@ export type BarMood = "live" | "still" | "dimmed";
 const SETTLE_MS = 900;
 const FRAME_MS = 1000 / 30;
 
-/** Reads one of the six-digit hex colours of styles.css as red, green, blue. */
-function cssColour(name: string): readonly [number, number, number] {
-  const hex = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  const at = (i: number) => parseInt(hex.slice(i, i + 2), 16) || 0;
-  return [at(1), at(3), at(5)];
-}
-
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)");
 
 /**
- * QORA's picture: one gold bar drawn from grains, showing real data. For public and investor
+ * Moonlight's picture: one bar of gold drawn in silver light from grains, showing real data. For public and investor
  * pages only. The exact figures must be written beside it; the picture alone is never the
  * source. It is drawn after the page is readable, and never moves with reduced motion on.
  */
@@ -67,9 +61,9 @@ export function GrainBar({
     const settle = !settled.current && !calm;
     const moving = mood === "live" && !calm && !stopped;
     const colours = {
-      bright: cssColour("--q-gold-bright"),
-      gold: cssColour("--q-gold"),
-      dim: cssColour("--q-gold-dim"),
+      bright: cssColour("--q-silver-bright"),
+      silver: cssColour("--q-silver"),
+      dim: cssColour("--q-silver-dim"),
     };
 
     const draw = (now: number) => {
@@ -89,8 +83,7 @@ export function GrainBar({
       const h = el.height;
       if (!w || !h) return true; // not laid out yet
       if (picture?.width !== w || picture.height !== h) picture = ctx.createImageData(w, h);
-      const px = picture.data;
-      px.fill(0);
+      picture.data.fill(0);
       const size = Math.max(1.25, width / 470) * ratio;
       const strength = mood === "dimmed" ? 0.4 : 1;
       const seconds = moving ? now / 1000 : 0;
@@ -99,22 +92,11 @@ export function GrainBar({
         const wave = Math.sin(seconds * (0.5 + g.phase) + g.phase * 40);
         const light = g.light * (0.86 + 0.14 * wave);
         const isBright = i < lit;
-        const [r, gr, bl] = !isBright ? colours.dim : light > 0.8 ? colours.bright : colours.gold;
+        const colour = !isBright ? colours.dim : light > 0.8 ? colours.bright : colours.silver;
         const alpha = 255 * strength * (isBright ? 0.1 + 0.9 * light : 0.3 + 0.7 * light);
         const x = (g.x + (g.phase - 0.5) * spread) * w + (moving ? wave * 0.5 * ratio : 0);
         const y = (g.y + (((g.phase * 7) % 1) - 0.5) * spread) * w;
-        // A square grain between pixels lights each pixel by the part it covers.
-        for (let yy = Math.max(0, Math.floor(y)); yy < Math.min(h, y + size); yy++) {
-          const down = Math.min(yy + 1, y + size) - Math.max(yy, y);
-          for (let xx = Math.max(0, Math.floor(x)); xx < Math.min(w, x + size); xx++) {
-            const across = Math.min(xx + 1, x + size) - Math.max(xx, x);
-            const k = (yy * w + xx) * 4;
-            px[k] = r;
-            px[k + 1] = gr;
-            px[k + 2] = bl;
-            px[k + 3] = px[k + 3]! + alpha * across * down;
-          }
-        }
+        paintGrain(picture!, x, y, size, colour, alpha);
       });
       ctx.putImageData(picture, 0, 0);
       shown.current = lit;

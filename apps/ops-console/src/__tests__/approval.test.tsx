@@ -17,6 +17,7 @@ import {
   type ApprovalStatus,
 } from "../approval/chain.js";
 import { CLAIM_DATA, KYC_TOPIC, claimHash } from "../approval/claim.js";
+import { approvalSigner, approvalTypedData } from "../approval/consent.js";
 import { parseRequest, requestLink, type ApprovalRequest } from "../approval/request.js";
 import type { Deployment } from "../onboarding/deployments.js";
 import { ZERO_ADDRESS, ZERO_HASH } from "../onboarding/logic.js";
@@ -71,6 +72,7 @@ describe("the request link", () => {
     identity: IDENTITY,
     country: 586,
     signature: SIG,
+    approval: SIG,
   };
 
   it("survives the trip, whole or as a pasted link", () => {
@@ -81,9 +83,10 @@ describe("the request link", () => {
     expect(parseRequest(requestLink("http://localhost:5173/", first))).toEqual({ request: first });
   });
 
-  it("holds only addresses, the chain, the country number and the signature", () => {
+  it("holds only addresses, the chain, the country number and the signatures", () => {
     const query = new URLSearchParams(requestLink("http://x/", full).split("?")[1]);
     expect([...query.keys()].sort()).toEqual([
+      "approval",
       "chain",
       "country",
       "identity",
@@ -96,6 +99,7 @@ describe("the request link", () => {
     ["wallet", "0x1234"],
     ["identity", "nobody"],
     ["signature", "0xab"],
+    ["approval", "0xab"],
     ["country", "0"],
     ["country", "70000"],
     ["chain", "x"],
@@ -144,6 +148,7 @@ function setup(
   const sent = {
     createIdentity: vi.fn(async () => IDENTITY as Address),
     signClaim: vi.fn(async () => SIG),
+    signApproval: vi.fn(async () => SIG),
     addClaim: vi.fn(async () => ZERO_HASH),
     register: vi.fn(async () => ZERO_HASH),
   };
@@ -154,6 +159,7 @@ function setup(
     role,
     status: async () => ({ ...EMPTY, ...status }),
     claimValid: async () => true,
+    approvalValid: async () => true,
     ...sent,
     ...over,
   };
@@ -181,7 +187,7 @@ function setup(
 }
 
 const asked: ApprovalRequest = { chainId: 31337, wallet: WALLET, identity: IDENTITY };
-const signed: ApprovalRequest = { ...asked, country: 586, signature: SIG };
+const signed: ApprovalRequest = { ...asked, country: 586, signature: SIG, approval: SIG };
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 
 /** Opens the preview, goes back, checks nothing was sent, then confirms. */
@@ -216,6 +222,7 @@ describe("the four steps", () => {
     fireEvent.change(screen.getByLabelText(/Country/), { target: { value: "586" } });
     await previewThenSend("Sign the approval", "Sign now", sent.signClaim);
     expect(sent.signClaim).toHaveBeenCalledWith(IDENTITY);
+    expect(sent.signApproval).toHaveBeenCalledWith({ ...asked, country: 586 });
     await waitFor(() => expect(seen).toEqual([signed]));
   });
 
@@ -235,7 +242,7 @@ describe("the four steps", () => {
   it("3: the investor adds the signature", async () => {
     const { sent } = setup("investor", signed);
     await previewThenSend("Add the signature", "Add it now", sent.addClaim);
-    expect(sent.addClaim).toHaveBeenCalledWith(IDENTITY, SIG);
+    expect(sent.addClaim).toHaveBeenCalledWith(IDENTITY, SIG, expect.any(Function));
   });
 
   it("AC-T5.3a-2: a signature by any other key is named and cannot be added", async () => {
@@ -247,7 +254,7 @@ describe("the four steps", () => {
   it("4: the agent registers the wallet with its country", async () => {
     const { sent } = setup("agent", signed, { claimHeld: true });
     await previewThenSend("Register the investor", "Register now", sent.register);
-    expect(sent.register).toHaveBeenCalledWith(WALLET, IDENTITY, 586);
+    expect(sent.register).toHaveBeenCalledWith(WALLET, IDENTITY, 586, expect.any(Function));
   });
 
   it("says Approved only when the chain says so", async () => {
@@ -291,5 +298,72 @@ describe("AC-T6.4-4: a wrong wallet is told whose step it is", () => {
     setup("officer", { ...asked, chainId: 421614 });
     await screen.findByText(/made on another network/);
     expect(screen.queryByRole("button", { name: "Sign the approval" })).toBeNull();
+  });
+});
+
+describe("DBG-19: one approval is for one wallet", () => {
+  const officer = privateKeyToAccount(OFFICER_PK);
+  // Public anvil test key of account 5: nobody in this deployment.
+  const stranger = privateKeyToAccount(
+    "0x8b3a350cf5c34c9194ca85829a2df0ec3153be0318b5e2d3348e872092edffba",
+  );
+  const REGISTRY = DEPLOYMENT.identityRegistry;
+  const what = { ...asked, country: 586 };
+  /** The real check of the page, with the officer as the only registered KYC key. */
+  const real: Partial<ApprovalChain> = {
+    approvalValid: async (r) => (await approvalSigner(31337, REGISTRY, r)) === officer.address,
+  };
+  const approve = (who = officer, r = what, registry: Address = REGISTRY) =>
+    who.signTypedData(approvalTypedData(r.chainId, registry, r));
+  const agentSees = async (r: ApprovalRequest) => {
+    const { sent } = setup("agent", r, { claimHeld: true }, real);
+    return sent;
+  };
+  const noButton = async () => {
+    await screen.findByText(/KYC officer did not approve/);
+    expect(screen.queryByRole("button", { name: "Register the investor" })).toBeNull();
+  };
+
+  it("AC-T5.3a-7: the typed message holds the chain, registry, wallet, identity and country", () => {
+    const t = approvalTypedData(31337, REGISTRY, what);
+    expect(t.domain).toMatchObject({ chainId: 31337, verifyingContract: REGISTRY });
+    expect(t.message).toEqual({ wallet: WALLET, identity: IDENTITY, country: 586 });
+  });
+
+  it("the officer's own approval opens the button", async () => {
+    await agentSees({ ...what, signature: SIG, approval: await approve() });
+    await screen.findByRole("button", { name: "Register the investor" });
+    expect(screen.queryByLabelText(/Country/)).toBeNull(); // the country is signed, not typed
+  });
+
+  it.each([
+    ["chain id", async () => approve(officer, { ...what, chainId: 421614 })],
+    ["identity registry", async () => approve(officer, what, OTHER)],
+    ["wallet", async () => approve(officer, { ...what, wallet: OTHER })],
+    ["identity", async () => approve(officer, { ...what, identity: OTHER })],
+    ["country", async () => approve(officer, { ...what, country: 840 })],
+    ["signer", async () => approve(stranger)],
+  ])("AC-T5.3a-8: no button when the %s differs", async (_, sign) => {
+    await agentSees({ ...what, signature: SIG, approval: await sign() });
+    await noButton();
+  });
+
+  it("AC-T5.3a-9: a second wallet on an approved identity gets no button", async () => {
+    // The first wallet's owner added OTHER to the identity, so the chain says it owns it.
+    await agentSees({ ...what, wallet: OTHER, signature: SIG, approval: await approve() });
+    await noButton();
+    cleanup();
+    await agentSees({ ...what, wallet: OTHER }); // and without the approval
+    await noButton();
+    expect(screen.queryAllByRole("button", { name: /Copy the link|Register|Sign/ })).toEqual([]);
+  });
+
+  it("the officer can approve again when the link was lost, and signs only what is missing", async () => {
+    const { sent, seen } = setup("officer", asked, { claimHeld: true });
+    fireEvent.click(await screen.findByRole("checkbox"));
+    fireEvent.change(screen.getByLabelText(/Country/), { target: { value: "586" } });
+    await previewThenSend("Sign the approval", "Sign now", sent.signApproval);
+    await waitFor(() => expect(seen).toEqual([{ ...what, approval: SIG }]));
+    expect(sent.signClaim).not.toHaveBeenCalled();
   });
 });

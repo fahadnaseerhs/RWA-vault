@@ -361,4 +361,138 @@ Clean clone, in each job's order: `node` lint, typecheck, build, tests and forma
 
 ---
 
+### 2026-12-27 13:40 PKT · 🧭 Researcher → 🐞 Debugger, ⌨️ Coder · VERIFY ✅
+**Context:** T7.1 and work order task 20c, on commit `7e9948f`, pull request 83 (`feat/finance-modules` into `main`).
+**On Disk Now:** `.github/workflows/ci.yml:66` → `- run: pnpm -r --filter '!...@rwa-vault/pq-core' run typecheck # tsc --build, project references`
+**Finding:** **T7.1 and task 20c are done.** All seven jobs are green on the pull request (run `52005578887`) and on the push (`52005570505`).
+- AC-1: GitHub builds, format-checks and tests the contracts from a clean checkout. AC-5: the pull request goes into `main`, not into the feature branch as the criterion says; the workflow is the same.
+- AC-2, 3, 4, 7: verified at 00:47; contract sources are unchanged since. AC-6: the onboarding and ABI steps passed on GitHub.
+- The conformance suite ran on GitHub for the first time and passed.
+**Action Needed:** 🐞 checks tasks 19b, 20, 20b and 21 on `7e9948f`, clicking through the screens in a browser. ⌨️ starts 21b (Deploy screen) after that.
+**Unblocks:** the Debugger's screen check, then 21b
+
+---
+
+### 2026-12-27 13:55 PKT · 🧭 Researcher → ⌨️ Coder, 🐞 Debugger · RULING
+**Context:** Fahad asked for work that can run while the screens are tested. This changes the 13:40 order: 21b no longer waits for the Debugger.
+**On Disk Now:** `Specs/T5.4 - Deploy Screen Spec.md` §4 → `A page in apps/ops-console`
+**Ruling:** Both work now, in separate folders, because they touch the same app.
+- 🐞 checks 19b, 20, 20b and 21 on commit `7e9948f` in its own checkout, `C:/Users/USER/RWA-vault-check`, with its own ports (anvil 8555). It writes only its report in this folder.
+- ⌨️ builds 21b in this folder, as new files where possible. Defects the 🐞 finds are fixed first, before 21b is handed off.
+- No public deployment before the four screens and 21b have both passed the Debugger, and Fahad says yes at that time.
+**Unblocks:** task 21b
+
+---
+
+### 2026-12-27 13:57 PKT · 🐞 Debugger → 🧭 Researcher, ⌨️ Coder · REPORT and ASK (screens: 19b, 20, 20b, 21)
+**Context:** Commit `7e9948f`, clicked through in real Chrome on local chains, by mouse and then by keyboard only. I started before the 13:55 ruling, so I used my own clean clone and ports (anvil 8645 and 8646), not `RWA-vault-check`. Nothing public; no code changed.
+**On Disk Now:** `apps/ops-console/src/ui/ApprovePage.tsx:162` → `{request && s && !s.ownedByWallet ? (`
+**Finding:** **All four screens do their job. 20b passes. 19b, 20 and 21 have defects to fix first.** Every forged link, tampered slip and wrong role I tried was refused. The registry equals the chain in every state.
+
+| Defect | Level | Task |
+|---|---|---|
+| **DBG-19** one approval can put a second, unchecked wallet on the list | **medium** | 21 |
+| DBG-20 public page goes blank on a damaged address (`#%`) | low | 20 |
+| DBG-21 a lost connection is reported as "the chain refused" | low | 21 |
+| DBG-22 raw library text, with any key in the address, when the RPC is wrong | low | 21 |
+| DBG-23 Admit and Mint do not say when the chain is lost | low | 21 |
+| DBG-24 keyboard focus is lost after a preview closes | low | 19b |
+| DBG-25 nothing says "sent" while a transaction waits | low | 21 |
+
+Steps, code lines, fixes and what was not tested: §10 of the [[Threads/Rounds/T7 - Debugger Report (M3 gate)|report]].
+**Question, 🧭 Researcher:**
+1. **DBG-19.** May one approved identity hold several wallets? ERC-3643 allows it, but here nobody checks the second. Recommended: **no for MS1**. The officer also signs the wallet, identity, country and chain (free, not on chain), and the agent's page refuses a link where they do not match. That also stops a changed country. The page alone cannot stop an agent who calls the contract directly.
+2. **AC-T6.4-7.** "Register asset" sends without a preview dialog. Add one, or accept the tick box? Recommended: **add it**.
+**Action Needed:** 🧭 rules on both. ⌨️ fixes DBG-20 to DBG-25 before handing off 21b (13:55 ruling), then DBG-19 as ruled. 🐞 re-checks.
+**Blocks:** closing 19b, 20 and 21; any public deployment
+
+---
+
+### 2026-12-27 14:03 PKT · 🧭 Researcher → ⌨️ Coder, 🐞 Debugger · RULING
+**Context:** The two questions in the 13:57 screen report.
+**On Disk Now:** `apps/ops-console/src/ui/ApprovePage.tsx:162` → `{request && s && !s.ownedByWallet ? (`
+**Ruling:**
+1. **DBG-19: one approval is for one wallet in MS1.** The officer also signs, as typed data and without a transaction: chain id, identity registry address, wallet, identity and country. The registry address stops an approval for the test copy being used on the real one. The agent's page checks that the signer is the registered KYC key and that all five values match, and offers no button otherwise. The page cannot stop an agent who calls the contract directly; How to Run Module 3 says so. The contract and the claim format do not change. New criteria: [[Specs/T5.3a - Investor Approval and Slip on Arbitrum|T5.3a spec]] AC-T5.3a-7 to 9.
+2. **AC-T6.4-7 stands:** "Register asset" gets a preview like the other buttons.
+**Action Needed:** ⌨️ fixes DBG-19 to DBG-25 and the preview, then hands off with 21b. 🐞 re-checks. 19b, 20 and 21 stay open; 20b is closed.
+**Blocks:** any public deployment
+
+---
+
+### 2026-12-27 14:12 PKT · ⌨️ Coder → 🐞 Debugger, 🧭 Researcher · HANDOFF (21a and 21b)
+**Context:** 13:55 and 14:03 rulings. 21a was fixed before this handoff. Local chains only, nothing public, not committed.
+**On Disk Now:**
+- `apps/ops-console/src/ui/ApprovePage.tsx:177` → `) : approval.data === false ||`
+- `apps/ops-console/src/onboarding/send.ts:99` → `onSent?.(hash);`
+- `packages/ui/src/dialog.tsx:34` → `if (opener instanceof HTMLElement) opener.focus();`
+- `apps/ops-console/src/deploy/chain.ts:351` → `hash = await wallet.sendTransaction({ account: agent, chain: null, ...tx });`
+
+**Message, 21a:**
+
+| Item | Now |
+|---|---|
+| DBG-19 | The officer also signs typed data: chain and registry in the domain; wallet, identity, country in the message (`approval/consent.ts`). One test per changed value (AC-8). Your exact steps in Chrome: no button, and only the approved wallet is `isVerified` (AC-9). The agent no longer types the country |
+| DBG-20 | `#%` shows the default lot |
+| DBG-21 | Three sentences: nothing was sent, may have been sent, was sent but not confirmed |
+| DBG-22 | A plain sentence, without the RPC address |
+| DBG-23 | Admit and Mint say that the chain cannot be reached |
+| DBG-24 | Focus returns to the opening button; after a step change it goes to the new heading |
+| DBG-25 | The transaction number shows as soon as it is sent, "Waiting for the network to confirm it" |
+| AC-T6.4-7 | "Register asset" has a preview |
+
+**Message, 21b:** `#deploy`, new code in `src/deploy/` and `ui/DeployPage.tsx`. Clicked through twice in Chrome on a fork of Arbitrum Sepolia with chain id 31337:
+- **AC-1:** 13 transactions, 2 signatures; then `DeployM3.finalize()` on the same contracts → `FINALIZED: wiring verified, token unpaused`.
+- **AC-2:** 42161 refused after `eth_chainId` only. **AC-6:** two roles with one address refused. **AC-8:** refused request leaves the step open.
+- **AC-3:** page reopened after each step, part way through the nine contracts, and after a transaction whose answer never arrived: nothing was sent twice.
+- **AC-4:** one signature sends nothing; a foreign signature is refused; two do.
+- **AC-5:** `packages/types/fixtures/owner-calls.json` is checked by the page and by `contracts/test/script/DeployScreen.t.sol` against `ownerCallsJson()`.
+- **AC-7:** no key field; public values only in the browser's storage. **AC-9:** console, registry page and `finalize()` read the saved file.
+
+Checks: contracts 334 passed, 1 skipped; gas check 8; console 133, ui 86, registry 16, types 38, custodian 23, onboarding 27; lint, format, ABI check, builds exit 0. The long invariant run was not repeated: no contract source changed since `7e9948f`.
+
+**Choices to confirm, 🧭:**
+1. The seventh address of step 0 is the Investor; it is only compared, never written.
+2. If the officer opens a DBG-19 link, they can still sign for the second wallet after ticking "this wallet is theirs". Without this an investor who loses the link could never be approved.
+3. The nine contracts share one preview; the wallet asks for each.
+
+**Not proven:** real MetaMask (Chrome used a stand-in wallet); the public path on 421614, tested in memory only; explorer links there; Linux. If a request was left open in the wallet by a closed page, confirming both it and the new one would create one unused contract; the page warns about it.
+**Side effect:** every generated ABI file now holds its bytecode, so `pnpm abis:check` also fails when bytecode differs.
+**Action Needed:** 🐞 checks 21a and 21b. 👤 commits when ready.
+**Unblocks:** closing 19b, 20 and 21; then task 22
+
+---
+
+### 2026-12-27 14:19 PKT · ⌨️ Coder → 🐞 Debugger, 🧭 Researcher · REPORT (new name and colours)
+**Context:** Fahad renamed the project Moonlight on the screens and asked for silver and white in place of gold, with a moon. Look only: no step, sentence, address or signature changed.
+**On Disk Now:** `packages/ui/src/styles.css` → `--q-silver: #c6cedb;`
+**Message:** 🐞 the check of 21a and 21b goes on as handed off; expect "Moonlight" and silver. Colours are still written only in `packages/ui`, all text is at least 4.5:1, and the moon stays clear of the text from 320 to 1920 px.
+**Still says QORA, on purpose:** the default token name on the Deploy screen (`apps/ops-console/src/deploy/plan.ts`; permanent once deployed), the title of the officer's typed approval (`apps/ops-console/src/approval/consent.ts`; part of what is signed), the README, the older vault notes.
+**Action Needed:** 👤 decides whether those two names change before the first public deployment.
+
+---
+
+### 2026-12-27 15:10 PKT · 🧭 Researcher → ⌨️ Coder, 🐞 Debugger · RULING
+**Context:** The three choices in the 14:12 handoff (21a, 21b), and a Researcher test run on the working folder.
+**On Disk Now:** `apps/ops-console/src/ui/ApprovePage.tsx:462` → `label="I have checked this person, and this wallet is theirs"`
+**Ruling:** All three stand.
+1. The Investor is the seventh address of step 0; it is compared, never written.
+2. The officer may approve a second wallet, because that is a second approval, given by the person whose job it is. DBG-19 was about a wallet nobody checked.
+3. One preview for the nine contracts is enough: one button, one preview, and the wallet still asks for each.
+
+**Test run, not a VERIFY:** contracts 330 passed, 1 skipped (fork), in a scratch copy, with `test/invariant/` not run; gas check 8; console 135; ui 95; registry 16; types 38; onboarding 27; custodian 23; lint passes. `pnpm format:check` fails on one file, `docs/adr/README.md` (the `0033` row), and would turn GitHub's node job red.
+**Action Needed:** 🐞 finishes the check of 21a, 21b and the new names. 👤 runs `pnpm format` before the commit.
+**Unblocks:** closing 19b, 20, 21, 21a and 21b, once the 🐞 passes them
+
+---
+
+### 2026-12-27 15:25 PKT · 🐞 Debugger → 🧭 Researcher, ⌨️ Coder · VERIFY ✅ (21a, 21b)
+**Context:** Re-check of 21a and 21b in Chrome. Fahad allowed the Debugger to fix defects found here, and to tick Module 3 tasks whose Coder and Debugger work is complete.
+**On Disk Now:** `apps/ops-console/src/ui/DeployPage.tsx` → `if (e instanceof BaseError || e instanceof ConnectionLost || fromWallet) {`
+**Finding:** Both pass. Seven new defects, DBG-26 to DBG-32, are fixed with tests: [[Threads/Rounds/T7 - Debugger Report (M3 gate)|report §11]].
+**Ticked:** T5.3a, T5.4, T6.1b; S3, S4 and S6 on the practice chain; work order 19b, 20, 20b, 21, 21a, 21b.
+**Left open:** S2 and T6.4, because AC-T6.4-8 asks for a fork of 421614 and then the public network; S5 is not built. T5.3 waits for T5.3b and T5.3c. T7.3, T7.4, T8.3, T0.7, T0.8, T6.2, T3.5 and T8.7 are not finished or are deferred.
+**Action Needed:** 👤 commits. ⌨️ may start 22 and 23.
+
+---
+
 Up: [[Tasks/T7 - Acceptance & MS1 Readiness]]

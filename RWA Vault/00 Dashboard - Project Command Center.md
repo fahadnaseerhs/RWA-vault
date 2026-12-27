@@ -38,16 +38,15 @@ None.
 
 | Task / Feature | Active Agent & State | Current File / Focus | Active Discussion Thread |
 |---|---|---|---|
-| **T7.1 Test gate** | 👤 Fahad: commit and push | Verified locally; needs green GitHub checks | [[Module 3 - Registry & Compliance/Threads/Thread - T7 Acceptance & MS1 Readiness\|Thread T7]] |
-| **Module 3 screens (T6.4, T5.4)** | ⌨️ Coder | Work order batch 6 | [[Module 3 - Registry & Compliance/Threads/Thread - T5 Wiring & Deployment\|Thread T5]] |
-| **T8.3 Custodian screen** | ⌨️ Coder, after the Deploy screen | screen S1 | [[Module 3 - Registry & Compliance/Threads/Thread - T8 Custodian Attestation Portal\|Thread T8]] |
+| **S5 owner approvals (T6.4)** | ⌨️ Coder | Work order task 23 | [[Module 3 - Registry & Compliance/Threads/Thread - T5 Wiring & Deployment\|Thread T5]] |
+| **T8.3 Custodian screen** | ⌨️ Coder | screen S1, work order task 22 | [[Module 3 - Registry & Compliance/Threads/Thread - T8 Custodian Attestation Portal\|Thread T8]] |
 
 ---
 
 ## 📋 Open Actions for Fahad
-1. Create the three owner keys for the version 1 demonstration and share only their public addresses (Q31).
-1. Do the self-run of [[How to Run Module 3]] once the Debugger's high defects are fixed (Q22).
-2. Merge the vault-standardization PR (it now carries the local code work, Q20).
+1. Commit and push the Module 3 work (21a and 21b have passed).
+2. Rehearse the whole flow on a fork through the screens (T5.3b), once S1 and S5 are built.
+3. Accept the Module 3 decision records when the Researcher has written them (T7.3).
 
 ---
 

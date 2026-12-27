@@ -7,7 +7,7 @@ raised_by: researcher
 raised_on: 2026-12-27
 blocks: [M3-T5.3]
 recommendation: "A"
-decision: "A — yes, an early test copy, made with the Deploy screen"
+decision: "One public copy, kept and improved (changed 2026-12-27; was A, an early test copy)"
 decided_by: "Fahad Naseer"
 decided_on: "2026-12-27"
 adr: none
@@ -24,5 +24,7 @@ updated: 2026-12-27
 
 ## Decision
 **Option A.** (Fahad Naseer, 2026-12-27) It is made with the Deploy screen as soon as that screen passes review, before the other screens are finished. Fahad confirms each public deployment at the time.
+
+**Changed by Fahad, 2026-12-27:** no separate trial copy and no `SIM-TRIAL-` name. One copy is deployed on Arbitrum Sepolia and kept. Screens, owner settings, investors, slips and the token name can change afterwards. Contract code cannot (ADR `0025`): a fault there needs a new deployment with a new lot name. The practice rehearsal on 31337 and Fahad's yes at the time still come first.
 
 Up: [[Open Questions for Fahad]] · Related: [[Specs/T5.4 - Deploy Screen Spec|Deploy screen spec]], [[Decisions Log]]

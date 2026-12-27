@@ -2,12 +2,12 @@
 tags: [rwa-vault, m3, dashboard]
 status: in-progress
 sprint: 3
-updated: 2026-12-23
+updated: 2026-12-27
 ---
 # 🏛️ Module 3 — Registry & Compliance Command Center
 
 > **Purpose:** Real-World Asset Tokenisation & Compliance Engine (ERC-3643 / T-REX + ONCHAINID + AssetRegistry).  
-> **Where things stand:** the [[Tasks/M3 Task Board and Todo|Task Board]]. Start with the blockers in the [[Specs/T7 - Acceptance and MS1 Readiness Spec|T7 spec §2]].
+> **Where things stand:** the [[Tasks/M3 Task Board and Todo|Task Board]].
 
 ---
 
@@ -33,15 +33,15 @@ updated: 2026-12-23
 
 | Group | Area | Lead Agent | State | Key Dependency |
 |---|---|---|---|---|
-| **T0** | [[Tasks/T0 - Interface PR\|Interfaces & Guarantees]] | 🧭 Researcher | 6/8 | T0.7 code gap, T0.8 deferred |
+| **T0** | [[Tasks/T0 - Interface PR\|Interfaces & Guarantees]] | 🧭 Researcher | 6/8 | D1 and T0.8, deferred by Fahad |
 | **T1** | [[Tasks/T1 - Identity Layer\|ONCHAINID & Identity Registries]] | ⌨️ Coder | ✅ Done (`61f2e90`) | 4 contracts, 115 tests, Q27/Q28 decided |
 | **T2** | [[Tasks/T2 - Modular Compliance\|ModularCompliance]] | ⌨️ Coder | ✅ Done | — |
 | **T3** | [[Tasks/T3 - ERC-3643 Token\|ERC-3643 Token]] | ⌨️ Coder | ✅ Done | T3.5 deferred |
 | **T4** | [[Tasks/T4 - AssetRegistry & Admission\|AssetRegistry State Machine]] | ⌨️ Coder | ✅ Done | — |
-| **T5** | [[Tasks/T5 - Wiring & Deployment\|Deployment Scripts]] | ⌨️ Coder | 2/4 | T5.4 Deploy screen |
-| **T6** | [[Tasks/T6 - Provider Onboarding Console\|Provider Console & Schema]] | ⌨️ Coder | 3/6 | T6.4 screens |
-| **T7** | [[Tasks/T7 - Acceptance & MS1 Readiness\|Acceptance Suite]] | 🧭 Researcher | 1/4 | Push and green CI |
-| **T8** | [[Tasks/T8 - Custodian Attestation Portal\|Custodian Portal]] | ⌨️ Coder | 1/6 | Custodian screen S1 |
+| **T5** | [[Tasks/T5 - Wiring & Deployment\|Deployment Scripts]] | 👤 Fahad | 3/4 | Rehearsal, then public deployment |
+| **T6** | [[Tasks/T6 - Provider Onboarding Console\|Provider Console & Schema]] | ⌨️ Coder | 4/6 | Screen S5 |
+| **T7** | [[Tasks/T7 - Acceptance & MS1 Readiness\|Acceptance Suite]] | 🧭 Researcher | 2/4 | Decision records, public demo |
+| **T8** | [[Tasks/T8 - Custodian Attestation Portal\|Custodian Portal]] | ⌨️ Coder | 5/7 | Custodian screen S1 |
 
 ---
 
@@ -54,5 +54,5 @@ Up: [[00 Dashboard - Project Command Center]] · Parent: [[All Modules]]
 - **Test fixes:** KYC topic is not re-added (ADR 0029). Topic limit is 5 (Q27). Zero-owner tests use the named errors.
 - **Stale submodule:** `contracts/lib/onchain-id` removed from the index, and stale compiler pins removed from `foundry.toml`.
 - **Pull requests (done 2026-11-22):** PR #2 and PR #5 show as merged on GitHub, because their content is now in `feat/finance-modules` (commits `d908166`, `fbe9823`). The branch is pushed at `137b640`.
-- **Still open:** merge `feat/finance-modules` into `main`, only after Fahad approves.
+- **Merged into `main`:** pull request 83, 2026-12-27.
 - **Repository branches (done 2026-11-22):** `feat/finance-modules` is the GitHub default branch. `codex/module-1` is deleted; its history is kept at tag `archive/codex-module-1`.

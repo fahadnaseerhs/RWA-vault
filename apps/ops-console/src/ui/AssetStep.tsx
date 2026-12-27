@@ -7,6 +7,7 @@ import {
 import { Button, Check, DataList, DataRow, Field, HexValue, Notice, TextArea } from "@rwa-vault/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { isAddress } from "viem";
 import type { OnboardingChain } from "../onboarding/chain.js";
 import { Problem } from "./common.js";
 
@@ -34,6 +35,12 @@ export function AssetStep({
     }
   }
   if (input) {
+    for (const field of ["providerWallet", "token"] as const) {
+      // Small letters only claim no checksum; a mixed-case address does (AC-20).
+      if (!isAddress(input[field])) {
+        issues.push(`${field}: ${input[field]} has a wrong checksum. Copy the address again.`);
+      }
+    }
     const source = valuationSourceProblem(input.valuationBasis.source, chain.chainId);
     if (source) issues.push(source);
     if (input.attestations.length !== 1) issues.push("MS1 takes exactly one attestation.");

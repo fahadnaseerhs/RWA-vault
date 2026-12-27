@@ -26,22 +26,25 @@ describe("AC-UI-2: contrast", () => {
     expect(contrast("#777777", "#ffffff")).toBeCloseTo(4.48, 2);
   });
 
-  it.each(["text", "text-second", "gold", "live", "pending", "frozen", "warning", "error"])(
+  it.each(["text", "text-second", "silver", "live", "pending", "frozen", "warning", "error"])(
     "%s on the background is at least 4.5:1",
     (name) => {
       expect(contrast(colour[name]!, colour["background"]!)).toBeGreaterThanOrEqual(4.5);
     },
   );
 
-  it.each(["gold", "gold-bright"])("the main button's words on %s are at least 4.5:1", (name) => {
-    expect(contrast(colour["background"]!, colour[name]!)).toBeGreaterThanOrEqual(4.5);
-  });
+  it.each(["silver", "silver-bright"])(
+    "the main button's words on %s are at least 4.5:1",
+    (name) => {
+      expect(contrast(colour["background"]!, colour[name]!)).toBeGreaterThanOrEqual(4.5);
+    },
+  );
 
   it("edges of controls are at least 3:1", () => {
     expect(contrast(colour["edge"]!, colour["background"]!)).toBeGreaterThanOrEqual(3);
   });
 
   it("does not use a faint colour for words", () => {
-    expect(css).not.toMatch(/[^-]color:\s*var\(--q-(?:line|edge|gold-dim)\)/);
+    expect(css).not.toMatch(/[^-]color:\s*var\(--q-(?:line|edge|silver-dim)\)/);
   });
 });

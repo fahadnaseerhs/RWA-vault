@@ -13,7 +13,7 @@ updated: 2026-11-28
 ```
 [Phase 1: Foundation & Crypto Core (W1–W6)] ═══════════════► MS1 Gate: Gold lot tokenised with PQ attestation
   ├── M0 Foundation & Devnet       : 🟡 57% Done (4/7 tasks)
-  ├── M1 Post-Quantum Core         : 🔵 52% Done (53/102 tasks; Stages 0–3 complete, Stage 4–5 unblocked)
+  ├── M1 Post-Quantum Core         : 🔵 70% Done (71/102 tasks; Stages 0–4 complete, Stage 5 ready)
   ├── M2 PQ-PKI & Envelope Codec   : 🟠 10% Skeleton (PqEnvelope type & condition list exist)
   ├── M3 Registry & Compliance     : 🔵 T1–T4 done; T0, T5, T6 in progress; T7, T8 specified
   └── M4 Vault Accounting          : ⬜ 0% Not Started (Queued for Sprint 3)
@@ -51,7 +51,7 @@ updated: 2026-11-28
 ---
 
 ### M1 — Post-Quantum Core (`packages/pq-core`)
-- **True Status:** 🔵 In Progress — **53 / 102 tasks complete**
+- **True Status:** 🔵 In Progress — **71 / 102 tasks complete**
 - **Code Census:**
   - Rust crate: 4,374 lines of Rust across `native/src/` (`algorithms.rs`, `falcon.rs`, `mldsa.rs`, `mlkem.rs`, `slhdsa.rs`, `rng.rs`, `wasm.rs`, `wasm_shim.rs`, `kat.rs`, `error.rs`).
   - Native N-API bindings: `packages/pq-core/native/napi/src/lib.rs` (289 lines).
@@ -66,7 +66,7 @@ updated: 2026-11-28
   | Stage 1 | Crate skeleton & Falcon slice | 18 | **18** | ✅ 100% (`afe574c`) |
   | Stage 2 | Full algorithm matrix | 17 | **17** | ✅ 100% (`e13b18a`) |
   | Stage 3 | Runtime adapters (Node + WASM) | 15 | **15** | ✅ 100% — VERIFY ✅ 2026-11-28 (PR #70 merged) |
-  | Stage 4 | NIST CAVP/ACVP Conformance | 18 | **0** | 🟢 Unblocked — Fahad (version 1) |
+  | Stage 4 | NIST CAVP/ACVP Conformance | 18 | **18** | ✅ 100% — VERIFY ✅ 2026-12-27 (PR 84) |
   | Stage 5 | Benchmarks (Latency/Gas) | 12 | **0** | 🟢 Unblocked — Fahad (version 1) |
   | Stage 6 | ETHFALCON Dispute Verifier | 10 | **0** | ⬜ Blocked on S4 |
   | Stage 7 | Release Gate & Packaging | 9 | **0** | ⬜ Final stage |
@@ -106,11 +106,12 @@ updated: 2026-11-28
   - Acceptance suite in `contracts/test/registry/ERC3643Acceptance.t.sol` (101 lines, 6 guarantees).
   - Identity layer: `ClaimTopicsRegistry`, `TrustedIssuersRegistry`, `IdentityRegistryStorage`, `IdentityRegistry` (898 lines production).
   - 9 copy-vendored onchain-id files with PROVENANCE.json + DIGESTS.sha256 (ADR 0031).
-  - 328 contract tests pass, plus the Arbitrum Sepolia fork test (2026-12-27).
+  - 334 contract tests in the last full run (Coder, 2026-12-27); the Arbitrum Sepolia fork test passed separately.
+  - Screens: `apps/ops-console` (lot, approve, freeze, deploy), `apps/gold-registry`, `packages/ui`. Not built: custodian desk (S1), owner approvals (S5).
   - AssetRegistry interface: `IAssetRegistry.sol` (259 lines, 12 views, 3 agent, 7 owner, 11 events, 21 errors, 22 selectors).
   - Reserve seam interface: `IReserveAttestationSource.sol` (52 lines).
   - Types & Schema: `packages/types/src/onboarding.ts` (394 lines) + parity tests (318 lines).
-- **Immediate Task Board:** [[Tasks/M3 Task Board and Todo|M3 Task Board]]. Next: work order batch 6, the screens.
+- **Immediate Task Board:** [[Tasks/M3 Task Board and Todo|M3 Task Board]]. Next: Debugger re-check of 21a and 21b.
 
 ---
 

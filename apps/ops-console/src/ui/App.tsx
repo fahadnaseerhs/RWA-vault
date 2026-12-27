@@ -1,5 +1,5 @@
 import type { OnboardingInput } from "@rwa-vault/types";
-import { HexValue, Page, StepList, networkLine } from "@rwa-vault/ui";
+import { HexValue, Page, StepList, networkLine, useKeepFocus } from "@rwa-vault/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { connectApproval, type ApprovalChain } from "../approval/chain.js";
@@ -8,13 +8,17 @@ import { connect, signerRole, type OnboardingChain } from "../onboarding/chain.j
 import { wasmVerify } from "../onboarding/clause1.js";
 import { loadCustodianKey } from "../onboarding/custodian.js";
 import { deploymentFor } from "../onboarding/deployments.js";
+import { connectOwners, type OwnersChain } from "../owners/chain.js";
+import { ownerLink, parseOwnerLink } from "../owners/request.js";
 import { AdmitStep } from "./AdmitStep.js";
 import { ApprovePage } from "./ApprovePage.js";
 import { AssetStep } from "./AssetStep.js";
 import { AttestationStep, type Verified } from "./AttestationStep.js";
 import { Connect } from "./Connect.js";
+import { DeployPage } from "./DeployPage.js";
 import { FreezePage } from "./FreezePage.js";
 import { MintStep } from "./MintStep.js";
+import { OwnersPage } from "./OwnersPage.js";
 import { Problem } from "./common.js";
 
 const queryClient = new QueryClient();
@@ -27,8 +31,9 @@ export function Wizard({ chain }: { chain: OnboardingChain }) {
   const [verified, setVerified] = useState<Verified>();
   const [atMint, setAtMint] = useState(false);
   const current = !input ? 0 : !verified ? 1 : !atMint ? 2 : 3;
+  const ref = useKeepFocus<HTMLDivElement>(current);
   return (
-    <div className="console-body">
+    <div className="console-body" ref={ref}>
       <div className="step">
         <StepList steps={STEPS} current={current} />
         <p>
@@ -70,6 +75,8 @@ const PAGES = [
     area: "Identity checks",
   },
   { hash: "#freeze", name: "Freeze a lot", title: "Freeze a lot", area: "Operations" },
+  { hash: "#owners", name: "Owner actions", title: "Owner actions", area: "Owners" },
+  { hash: "#deploy", name: "Deploy", title: "Deploy the contracts", area: "Operations" },
 ] as const;
 
 function useHash(): string {
@@ -88,11 +95,18 @@ export function App() {
   // Lots and approvals belong to different people, so each keeps its own wallet.
   const [lots, setLots] = useState<OnboardingChain>();
   const [approval, setApproval] = useState<ApprovalChain>();
+  const [owners, setOwners] = useState<OwnersChain>();
+  const [deployChain, setDeployChain] = useState<number>();
   const approving = page.hash === "#approve";
-  const chainId = (approving ? approval : lots)?.chainId;
+  const deploying = page.hash === "#deploy";
+  const owning = page.hash === "#owners";
+  const chainId = deploying
+    ? deployChain
+    : (owning ? owners : approving ? approval : lots)?.chainId;
+  const ref = useKeepFocus<HTMLDivElement>(`${page.hash} ${chainId}`);
   return (
     <QueryClientProvider client={queryClient}>
-      <div className="console">
+      <div className="console" ref={ref}>
         <Page area={page.area} network={networkLine(chainId)} title={page.title}>
           <nav className="pages" aria-label="Pages">
             {PAGES.map((p) => (
@@ -101,7 +115,15 @@ export function App() {
               </a>
             ))}
           </nav>
-          {approving ? approve() : lot()}
+          {deploying ? (
+            <DeployPage onChain={setDeployChain} />
+          ) : owning ? (
+            own()
+          ) : approving ? (
+            approve()
+          ) : (
+            lot()
+          )}
         </Page>
       </div>
     </QueryClientProvider>
@@ -118,6 +140,30 @@ export function App() {
       );
     }
     return page.hash === "#freeze" ? <FreezePage chain={lots} /> : <Wizard chain={lots} />;
+  }
+
+  function own() {
+    if (!owners) {
+      return (
+        <Connect
+          title="Connect the wallet of one of the three owners"
+          who="one of the owners"
+          onChoice={async (c) => setOwners(await connectOwners(c, deploymentFor))}
+        />
+      );
+    }
+    const parsed = parseOwnerLink(hash);
+    if (parsed && "problem" in parsed) return <Problem>{parsed.problem}</Problem>;
+    return (
+      <OwnersPage
+        chain={owners}
+        request={parsed?.request}
+        base={window.location.origin + window.location.pathname}
+        // In the address bar, so that loading the page again loses nothing.
+        onRequest={(r) => (window.location.hash = r ? ownerLink("", r) : "#owners")}
+        onLeave={() => setOwners(undefined)}
+      />
+    );
   }
 
   function approve() {

@@ -134,7 +134,7 @@ updated: 2026-12-25
 **Unblocks:** T8.5, T8.7
 
 ---
-
+
 ### 2026-12-26 21:31 PKT · 🧭 Researcher → ⌨️ Coder, 🐞 Debugger · RULING (Q32 changed)
 **Context:** Fahad, 2026-12-26: no command line; each person gets a screen, and each module builds its own screens.
 **On Disk Now:** `scripts/custodian/cli.mjs` → `usage: ack --asset <slug> --seq <n> --reason <text>` (the custodian types commands today)
@@ -161,6 +161,27 @@ updated: 2026-12-25
 - AC-5: 24 h + 1 s later a mint is refused and a transfer passes. Minting again after a new slip rests on the Coder's 2026-12-24 run and the `AssetLiveModule` tests.
 - AC-2, 3, 4, 6, 8, 9, 10, 11, 12: `pnpm test:custodian`, 23 passed on Windows.
 **Unblocks:** T8.3 (screen S1)
+
+---
+
+### 2026-12-27 14:08 PKT · 🧭 Researcher → ⌨️ Coder, 🐞 Debugger · VERIFY ✅
+**Context:** T8.6, the custodian research and the design of screen S1.
+**On Disk Now:** `Specs/T8.6 - Custodian Research and Desk Design.md`
+**Finding:** Fahad approved the research on 2026-12-27. **T8.6 is done.** The production custodian choice (C11) stays deferred.
+**Action Needed:** ⌨️ builds S1 (work order task 22) from this note, after 21b.
+**Unblocks:** T8.3
+
+---
+
+### 2026-12-27 15:10 PKT · 🧭 Researcher → ⌨️ Coder, 🐞 Debugger · VERIFY ✅
+**Context:** T8.1, T8.4 and T8.5, whose code was built with T8.2 but never ticked. `pnpm test:custodian` run by the Researcher: 23 passed, 0 failed.
+**On Disk Now:** `contracts/script/DeployM3.s.sol:160` → `if (who[i] == who[j]) revert RolesNotDistinct(names[i], names[j], who[i]);`
+**Finding:** **All three are done.**
+- **T8.1:** the actor flow and ceremony are in the T8 spec §2.
+- **T8.4:** two roles with one address are refused at deployment. Onboarding, submit and admit never read the custodian's private key; only `scripts/custodian/cli.mjs` does (AC-T8-7, 8).
+- **T8.5:** the slip book gives the number, the chain checks it, and gaps, repeats, edits and overlaps are caught (AC-T8-3, 4, 12, AC-SB-1, 2).
+**Still true:** the committed public key is the fixture key, so chain 421614 has no usable custodian key until S1 creates one (T5.3a §2).
+**Unblocks:** nothing new; T8.3 (S1) is the last T8 task for version 1
 
 ---
 

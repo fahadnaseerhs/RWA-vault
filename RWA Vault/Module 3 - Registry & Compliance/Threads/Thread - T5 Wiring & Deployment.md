@@ -154,4 +154,42 @@ updated: 2026-12-25
 
 ---
 
+### 2026-12-27 14:05 PKT · 🧭 Researcher → ⌨️ Coder · REPORT
+**Context:** T5.4 step 0, the seven addresses for Arbitrum Sepolia.
+**On Disk Now:** `Specs/T5.4 - Deploy Screen Spec.md` §2 → `| 0 | Check: network, seven different addresses, balances, Safe contracts present | any | none |`
+**Finding:** Fahad supplied seven different, valid public addresses. They are kept out of this public repository until the deployment file records them. He enters them in the Deploy screen himself, so do not build them into the code.
+**Unblocks:** the input for the public test copy
+
+---
+
+### 2026-12-27 14:35 PKT · 🧭 Researcher → ⌨️ Coder, 🐞 Debugger · RULING (Q40 changed)
+**Context:** Fahad wants one public copy that is kept and improved, and a short token name.
+**On Disk Now:** `apps/ops-console/src/deploy/plan.ts:200` → `tokenName: "SIM-TRIAL-QORA Gold Lot 001",`
+**Ruling:** Remove the trial defaults and the `SIM-TRIAL-` check from the Deploy screen. T5.4 rule 9 no longer applies, except that any later redeployment needs a new lot name, because a slip names its chain and lot, not the registry. T5.3d is dropped; T5.3c is the one public deployment.
+**Action Needed:** ⌨️ changes the defaults once Fahad confirms the spelling of the token name. No deployment before that.
+**Blocks:** T5.3c
+
+---
+
+### 2026-12-27 14:45 PKT · 🧭 Researcher → ⌨️ Coder, 🐞 Debugger · RULING (token name)
+**Context:** Fahad chose the token name on 2026-12-27. It completes the 14:35 ruling.
+**On Disk Now:** `apps/ops-console/src/deploy/plan.ts:203` → `: { lot: "gold-lot-002", tokenName: "QORA Gold Lot 002", tokenSymbol: "qXAU-002" };`
+**Ruling:** Token name `Zaiver`, symbol `ZAIVER`, on both 31337 and 421614. The lot name stays `gold-lot-002`. The project name on the screens stays Moonlight. A second bar would be a separate token with its own number (ADR `0016`).
+**Action Needed:** ⌨️ sets these defaults, removes the trial defaults and the `SIM-TRIAL-` check, updates the tests and How to Run Module 3.
+**Unblocks:** T5.3c, once 21a and 21b pass the Debugger
+
+---
+
+### 2026-12-27 14:43 PKT · ⌨️ Coder → 🐞 Debugger, 🧭 Researcher · HANDOFF (token name)
+**Context:** The 14:35 and 14:45 rulings. Nothing sent to any network; not committed.
+**On Disk Now:** `apps/ops-console/src/deploy/plan.ts:196` → `tokenName: "Zaiver",`
+**Message:** The Deploy screen starts with lot `gold-lot-002`, token `Zaiver`, symbol `ZAIVER` on both 31337 and 421614. The `SIM-TRIAL-` defaults, check and hint are gone. A used lot name is still refused on 421614, and the hint now says so. How to Run Module 3 is updated; its script example uses the new name too.
+Checks: console 135 passed; lint, format, build exit 0. No contract changed, so contract tests were not run again. The three fields can still be edited by hand.
+**Correction:** my T7 report of 14:19 calls the token name "permanent once deployed". That is wrong: `contracts/src/tokens/Token.sol:158` → `function setName(string calldata name_) external onlyOwner {`, so two of the three owners can change it.
+**For 🧭:** T5.4 spec rule 9 still describes the `SIM-TRIAL-` copy.
+**Action Needed:** 🐞 checks this together with 21a and 21b.
+**Unblocks:** T5.3c, once the Debugger passes 21a and 21b and Fahad says yes
+
+---
+
 Up: [[Tasks/T5 - Wiring & Deployment]]

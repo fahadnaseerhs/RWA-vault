@@ -39,6 +39,8 @@ A running record of decisions actually made for M3. Each entry: date, the decisi
 | 2026-12-25 | Q22, Q31 | **No dependency on Hassan or Fawaz in version 1.** Fahad holds all three owner keys (disclosed) and does a self-run of the onboarding docs. Separate key holders and the unaided rehearsal move to version 2. | Fahad | none |
 | 2026-12-26 | Q32 | **Screens, not a command line.** Replaces the 2026-12-25 decision. Each person has their own screen; each module builds its own. [[Specs/T6.4 - Screens Plan\|Screens plan]] | — | — |
 | 2026-12-27 | Q39, Q40 | **Deploy through a screen, and put an early test copy on public Arbitrum Sepolia.** Rehearsal, test copy and real deployment all use the Deploy screen. | — | — |
+| 2026-12-27 | Q40 changed | **One public copy, kept and improved.** No separate trial copy. Contract code cannot change after deployment (ADR `0025`); settings, screens and the token name can. |
+| 2026-12-27 | Token name | **Zaiver, symbol ZAIVER.** Replaces `QORA Gold Lot 002` / `qXAU-002`. The project name on the screens stays Moonlight. |
 | 2026-12-25 | Project | **The whole project, not only M3, has no dependency on Hassan or Fawaz in version 1.** Fahad owns every task; M1 Stages 4 and 5 are reassigned to him. | Fahad | none |
 | 2026-10-28 | Q23 | **onchain-id compiler (Option A):** vendor 2.2.1 unmodified; compile `lib/onchain-id` with its own 0.8.17, our code stays 0.8.26; no upstream patch, so ADR 0012 stands | Fahad | none |
 

@@ -12,6 +12,7 @@ import {
   formatDuration,
   formatGrams,
   formatTime,
+  useKeepFocus,
 } from "@rwa-vault/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -26,9 +27,9 @@ import {
   sourceRecord,
   stateBranch,
 } from "../onboarding/logic.js";
-import { failureSentence } from "../onboarding/send.js";
+import { failureSentence, type OnSent } from "../onboarding/send.js";
 import type { Verified } from "./AttestationStep.js";
-import { Problem, PublicNote, Sent } from "./common.js";
+import { Problem, PublicNote, Sent, Unread } from "./common.js";
 
 /**
  * Step 3 — register, bind, attest, admit. The state branch is re-read from chain on every
@@ -60,12 +61,14 @@ export function AdmitStep({
   const [preview, setPreview] = useState<"submit" | "admit">();
   const [sent, setSent] = useState<Hex>();
 
-  async function run(step: () => Promise<Hex>) {
+  const ref = useKeepFocus<HTMLElement>(snap.data?.state, busy);
+
+  async function run(step: (onSent: OnSent) => Promise<Hex>) {
     setBusy(true);
     setError(undefined);
     setSent(undefined);
     try {
-      setSent(await step());
+      setSent(await step(setSent));
     } catch (e) {
       setError(failureSentence(e, snap.data?.now ?? BigInt(Math.floor(Date.now() / 1000))));
     } finally {
@@ -79,7 +82,7 @@ export function AdmitStep({
     return (
       <section className="step">
         <h2>3. Admit</h2>
-        <p>Reading the asset from chain…</p>
+        {snap.isError ? <Unread /> : <p>Reading the asset from chain…</p>}
       </section>
     );
   const branch = stateBranch(s, intended);
@@ -95,15 +98,19 @@ export function AdmitStep({
   const canGoOn = s.state === AssetState.LIVE && binding === "bound" && branch.kind !== "refuse";
 
   return (
-    <section className="step">
+    <section className="step" ref={ref}>
       <h2>3. Admit</h2>
+      {snap.isError && <Unread />}
       {branch.kind === "refuse" && <Problem>{branch.sentence}</Problem>}
       {branch.kind === "register" && (
         <RegisterPanel
           input={input}
           busy={busy}
+          chainId={chain.chainId}
           isAgent={role === "agent"}
-          onRegister={(hash) => run(() => chain.register(assetId, hash, input.assetId))}
+          onRegister={(hash) =>
+            run((onSent) => chain.register(assetId, hash, input.assetId, onSent))
+          }
         />
       )}
       {branch.kind !== "register" &&
@@ -112,8 +119,9 @@ export function AdmitStep({
         (binding === "unbound" ? (
           <div className="step-part">
             <p>
-              Waiting for the owner multisig to bind the token. Ask the signers to execute this
-              call, then re-check.
+              Waiting for the owner multisig to bind the token. Two owners do this on the page{" "}
+              <a href="#owners">Owner actions</a>, with &quot;Connect the token to its lot&quot;.
+              Then re-check.
             </p>
             <DataList label="Call for the owners">
               <DataRow name="To">
@@ -176,7 +184,7 @@ export function AdmitStep({
               onCancel={() => setPreview(undefined)}
               onConfirm={() => {
                 setPreview(undefined);
-                void run(() =>
+                void run((onSent) =>
                   chain.submitAttestation(
                     {
                       assetId,
@@ -185,6 +193,7 @@ export function AdmitStep({
                       valuationTs: BigInt(verified.att.valuationTs),
                     },
                     verified.envelopeHash,
+                    onSent,
                   ),
                 );
               }}
@@ -201,7 +210,7 @@ export function AdmitStep({
               onCancel={() => setPreview(undefined)}
               onConfirm={() => {
                 setPreview(undefined);
-                void run(() => chain.admit(assetId, intended));
+                void run((onSent) => chain.admit(assetId, intended, onSent));
               }}
             >
               <p>The lot becomes LIVE. Tokens can then be minted, up to the reserve.</p>
@@ -212,7 +221,7 @@ export function AdmitStep({
         </>
       )}
       {error && <Problem>{error}</Problem>}
-      <Sent chainId={chain.chainId} hash={sent} />
+      <Sent chainId={chain.chainId} hash={sent} waiting={busy} />
       <p>
         State <StateLabel state={STATE_NAMES[s.state]} />
       </p>
@@ -241,15 +250,18 @@ function SlipRows({ input, verified }: { input: OnboardingInput; verified: Verif
 function RegisterPanel({
   input,
   busy,
+  chainId,
   isAgent,
   onRegister,
 }: {
   input: OnboardingInput;
+  chainId: number;
   busy: boolean;
   isAgent: boolean;
   onRegister: (hash: Hex) => void;
 }) {
   const [confirmed, setConfirmed] = useState(false);
+  const [preview, setPreview] = useState(false);
   const vb = input.valuationBasis;
   const hash = metadataHash(input);
   const amount = (raw: string) => ({ text: formatGrams(BigInt(raw)), raw });
@@ -285,10 +297,32 @@ function RegisterPanel({
       <Button
         kind="main"
         disabled={busy || !confirmed || !isAgent}
-        onClick={() => onRegister(hash)}
+        onClick={() => setPreview(true)}
       >
         Register asset
       </Button>
+      {preview && (
+        <PreviewDialog
+          title="Register this lot?"
+          confirm="Register now"
+          onCancel={() => setPreview(false)}
+          onConfirm={() => {
+            setPreview(false);
+            onRegister(hash);
+          }}
+        >
+          <p>This fixes the eight details on the chain for ever. It creates no tokens.</p>
+          <DataList label="What will be sent">
+            <DataRow name="Lot">{input.assetId}</DataRow>
+            <DataRow name="Gross weight">{formatGrams(BigInt(input.grossWeight))}</DataRow>
+            <DataRow name="Fineness (parts per 10,000)">{input.fineness}</DataRow>
+            <DataRow name="Metadata hash">
+              <HexValue value={hash} what="metadata hash" />
+            </DataRow>
+          </DataList>
+          <PublicNote chainId={chainId} />
+        </PreviewDialog>
+      )}
     </div>
   );
 }

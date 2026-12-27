@@ -129,3 +129,33 @@ export function layGrains(count: number): Grain[] {
       phase: rnd(),
     }));
 }
+
+/** Where the light comes from: the right, a little above, in front. Length 1. */
+const LIGHT: P3 = [0.73, -0.31, 0.61];
+/** The darker plains of the moon: centre, radius and how much light each takes away. */
+const PLAINS: readonly (readonly [number, number, number, number])[] = [
+  [0.12, -0.42, 0.27, 0.5],
+  [0.42, -0.2, 0.2, 0.45],
+  [0.5, 0.12, 0.16, 0.4],
+  [-0.2, -0.3, 0.3, 0.45],
+  [-0.05, 0.38, 0.22, 0.35],
+];
+
+/** `count` grains on a round moon, positions 0..1 of its width. A picture only: it shows no data. */
+export function layMoon(count: number): Grain[] {
+  const rnd = random(384); // the moon is 384 thousand kilometres away
+  return Array.from({ length: count }, () => {
+    // One grain in fifteen lies on the rim, so the dark side reads as round.
+    const r = rnd() < 1 / 15 ? 0.985 + 0.015 * rnd() : Math.sqrt(rnd());
+    const turn = rnd() * 2 * Math.PI;
+    const x = r * Math.cos(turn);
+    const y = r * Math.sin(turn);
+    const facing = x * LIGHT[0] + y * LIGHT[1] + Math.sqrt(1 - r * r) * LIGHT[2];
+    let light = Math.max(0, facing) * (0.72 + 0.28 * rnd());
+    for (const [px, py, size, takes] of PLAINS) {
+      const near = 1 - Math.hypot(x - px, y - py) / size;
+      if (near > 0) light *= 1 - takes * Math.min(1, near * 2.5);
+    }
+    return { x: 0.5 + x * 0.5, y: 0.5 + y * 0.5, light: 0.05 + 0.95 * light, phase: rnd() };
+  });
+}

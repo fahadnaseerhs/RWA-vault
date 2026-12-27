@@ -52,7 +52,7 @@ updated: 2026-12-27
 | [[Questions/Q37 - How is the custodian slip book protected against tampering\|Q37]] | Slip book tamper protection | B — signed transparency log with independent witnesses, production protocol (2026-12-25) | none |
 | [[Questions/Q38 - When do we build the slip book protocol\|Q38]] | Slip book protocol timing | **Deferred** until after the demo and after February 2027; stage 1 stays now (2026-12-26) | none |
 | [[Questions/Q39 - Are the contracts deployed by a command or a screen\|Q39]] | Deploy by command or screen | B — a Deploy screen; rehearsal and deployment both through screens (2026-12-27) | none |
-| [[Questions/Q40 - Do we deploy a test copy to the public network first\|Q40]] | Early public test copy | A — yes, made with the Deploy screen (2026-12-27) | none |
+| [[Questions/Q40 - Do we deploy a test copy to the public network first\|Q40]] | One public copy or a test copy first | One public copy, kept and improved (changed 2026-12-27) | none |
 
 Cross-cutting custody decisions C1–C11: [[Open Questions - Custody & Tokenisation]]. All decisions in one place: [[Decisions Register]].
 

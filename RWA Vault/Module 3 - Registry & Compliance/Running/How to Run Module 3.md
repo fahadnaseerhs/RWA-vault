@@ -59,7 +59,7 @@ export M3_OWNER=$(cast wallet address $M3_OWNER_PK) \
        M3_AGENT=$(cast wallet address $M3_AGENT_PK) \
        M3_SUBMITTER=$(cast wallet address $M3_SUBMITTER_PK) \
        M3_KYC_ISSUER_KEY=$(cast wallet address $M3_KYC_ISSUER_PK) \
-       M3_ASSET_REF=gold-lot-001 M3_TOKEN_NAME="QORA Gold Lot 001" M3_TOKEN_SYMBOL=qXAU-001
+       M3_ASSET_REF=gold-lot-001 M3_TOKEN_NAME=Zaiver M3_TOKEN_SYMBOL=ZAIVER
 # optional: M3_VALUATION_WINDOW (default 86400), M3_IDENTITY_STORAGE (reuse shared storage)
 forge script script/DeployM3.s.sol --rpc-url local --broadcast
 ```
@@ -144,16 +144,35 @@ Connect with the **agent** or the **submitter** key: a browser wallet, or on anv
 
 **Approve an investor** (`http://localhost:5173/#approve`, T5.3a). Three people, each in their own browser; on anvil the investor is key 3, the KYC officer key 2, the agent key 1:
 1. Investor: "Create my identity", then copy the link to the KYC officer.
-2. KYC officer: opens the link, enters the country number (Pakistan is 586), ticks the box, "Sign the approval" (free, sends nothing), then sends the new link back to the investor.
+2. KYC officer: opens the link, enters the country number (Pakistan is 586), ticks the box, "Sign the approval" (two free signatures, nothing is sent), then sends the new link back to the investor.
 3. Investor: opens that link, "Add the signature", then sends the link to the agent.
 4. Agent: opens or pastes the link, "Register the investor". "Approved" appears only when the chain's `isVerified` is true.
 
 > [!warning] One officer key per network
-> The officer's signature does not name the network. The KYC officer uses a separate key for each network, and the public network's officer key is never used on a practice copy.
+> The officer's claim signature does not name the network. The KYC officer uses a separate key for each network, and the public network's officer key is never used on a practice copy.
+
+> [!warning] One approval, one wallet (DBG-19)
+> The officer also signs the chain, the identity registry, the wallet, the identity and the country. The agent's page offers no button when any of them differs. This protects the page only: an agent who calls `registerIdentity` directly can still list a second wallet of an approved identity.
 
 **Freeze a lot** (`#freeze`, S3): agent only, with a reason that stays public. It stops new tokens; only the owners can undo it.
 
 On Arbitrum Sepolia (421614) the console refuses the practice custodian key, and a valuation source that does not say "simulated custodian". The page there needs `contracts/deployments/421614.json`, which does not exist yet.
+
+**Deploy the contracts** (`#deploy`, S7, T5.4). Needs a browser wallet with seven accounts: agent, submitter, KYC officer, three owners, investor. No key is typed in the page. For practice, start a copy of Arbitrum Sepolia under the practice chain id, and add it to the wallet as a network (RPC `http://127.0.0.1:8545`, chain id 31337):
+```bash
+anvil --fork-url https://sepolia-rollup.arbitrum.io/rpc --chain-id 31337
+```
+1. Paste the seven addresses, "Check wallets and network", "Start with this plan". The names are filled in, the same on both networks: lot `gold-lot-002`, token `Zaiver`, symbol `ZAIVER`. Two of the three owners can change the token's name and symbol later (`setName`, `setSymbol`); no screen does this yet.
+2. Agent: owner wallet, nine contracts, KYC issuer (11 confirmations).
+3. Two owners sign the ten setup calls (free).
+4. Agent: "Send the setup", "Open the token".
+5. The page runs the checks of `verifyWiring`; "Save the addresses" writes `contracts/deployments/<chainid>.json`. An older file of the same chain moves to `contracts/deployments/archive/`.
+
+A closed page goes on where it stopped. Saving works only while the page runs from `pnpm --filter @rwa-vault/ops-console dev` on this computer. Every other network is refused, and Arbitrum Sepolia also refuses contracts that are not committed.
+
+There is one public copy, and it is kept (Q40). If it ever has to be deployed again, use a new lot name: a slip names its chain and lot, not the registry, so an old slip would also fit the new copy. On Arbitrum Sepolia the page refuses a lot name that a saved deployment file already uses.
+
+Where `anvil --fork-url` stops with `UnknownIssuer`, the computer's own certificate store is needed: put a small local relay started with `node --use-system-ca` in between. Never switch the certificate check off.
 
 Where GitHub downloads are blocked, `pnpm pq:wasm` fails while wasm-pack tries to install `wasm-bindgen` itself. Install it yourself, then build without the auto-install (from `packages/pq-core`; the `wasm-opt` step is skipped, and the unoptimised package is fine for MS1):
 ```bash
