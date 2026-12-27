@@ -9,6 +9,7 @@ use rwa_vault_pq_core::{
     decapsulate, metadata, verify, Ciphertext, PqAlgorithm, PrivateKey, PublicKey, Signature,
 };
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use support::golden::{build, ALGORITHMS};
 use support::hex;
 use support::results::{finish, same, Row};
@@ -18,6 +19,24 @@ fn read(name: &str) -> String {
         .join("vectors/project/v1")
         .join(name);
     std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+}
+
+/// SHA-256 of `vectors/project/v1/SHA256SUMS` as merged in PR 83. SHA256SUMS lists the
+/// hash of every other v1 file, so this one value freezes all of v1. The regeneration test
+/// alone cannot: a generator change regenerates the files and still agrees with them
+/// (Debugger finding 5, 2026-12-27). Changing this constant means a new version, not v1.
+const V1_SHA256SUMS_DIGEST: &str =
+    "ce5ad9ae14ea02e844a11b2d47a3820d0920c50ffa2446cf6c5e787e0580c735";
+
+#[test]
+fn v1_checksum_manifest_is_pinned() {
+    let path = support::package_root().join("vectors/project/v1/SHA256SUMS");
+    let bytes = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    assert_eq!(
+        hex::encode(&Sha256::digest(&bytes)),
+        V1_SHA256SUMS_DIGEST,
+        "vectors/project/v1/SHA256SUMS changed; v1 is frozen, so a change means v2"
+    );
 }
 
 #[test]

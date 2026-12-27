@@ -113,6 +113,58 @@ fn a_bit_flipped_signature_verifies_false() {
 }
 
 #[test]
+fn falcon_corrupted_signature_parts_verify_false() {
+    let fixture = signature_fixture(PqAlgorithm::Falcon512);
+    // Falcon-padded-512 signatures are 666 bytes: header (0), nonce (1..=40),
+    // compressed body (41..), and zero padding to byte 665. Because the
+    // compressed body never ends in a zero byte, a trailing zero guarantees
+    // byte 665 is real padding.
+    let signature = (0..64)
+        .map(|_| sign(PqAlgorithm::Falcon512, fixture.pair.private_key(), MESSAGE).expect("sign"))
+        .find(|sig| sig.as_bytes()[665] == 0)
+        .expect("padded Falcon signature ending in zero");
+    assert_eq!(
+        verify(
+            PqAlgorithm::Falcon512,
+            fixture.pair.public_key(),
+            MESSAGE,
+            &signature,
+        ),
+        Ok(true)
+    );
+
+    let cases: [(&str, usize, u8, bool); 9] = [
+        ("header (Falcon-1024)", 0, 0x3a, false),
+        ("header (unpadded)", 0, 0x29, false),
+        ("header (flipped)", 0, 0x01, true),
+        ("nonce (start)", 1, 0x01, true),
+        ("nonce (end)", 40, 0x80, true),
+        ("body (start)", 41, 0x01, true),
+        ("body (interior)", 200, 0x01, true),
+        ("padding (0x01)", 665, 0x01, false),
+        ("padding (0x80)", 665, 0x80, false),
+    ];
+    for (part, index, value, xor) in cases {
+        let mut bad = signature.as_bytes().to_vec();
+        if xor {
+            bad[index] ^= value;
+        } else {
+            bad[index] = value;
+        }
+        assert_eq!(
+            verify(
+                PqAlgorithm::Falcon512,
+                fixture.pair.public_key(),
+                MESSAGE,
+                &Signature::new(bad),
+            ),
+            Ok(false),
+            "Falcon-512: corrupted {part} did not verify false"
+        );
+    }
+}
+
+#[test]
 fn a_bit_flipped_message_verifies_false() {
     for algorithm in SIGNATURE_ALGORITHMS {
         let fixture = signature_fixture(algorithm);
@@ -385,10 +437,16 @@ fn every_kem_input_length_is_exact() {
     }
 }
 
-// ── ML-KEM rejects implicitly, and must never leak which case it took ───────
+// ── ML-KEM rejects bad ciphertexts implicitly, and invalid keys explicitly ──
+
+fn pack_coeff_pair(chunk: &mut [u8], low: u16, high: u16) {
+    chunk[0] = (low & 0xff) as u8;
+    chunk[1] = (((low >> 8) & 0x0f) | ((high & 0x0f) << 4)) as u8;
+    chunk[2] = ((high >> 4) & 0xff) as u8;
+}
 
 #[test]
-fn ml_kem_rejects_bad_ciphertexts_and_keys_implicitly() {
+fn ml_kem_rejects_bad_ciphertexts_implicitly_and_all_zero_keys_explicitly() {
     for algorithm in KEM_ALGORITHMS {
         let pair = kem_fixture(algorithm);
         let row = metadata(algorithm);
@@ -404,22 +462,94 @@ fn ml_kem_rejects_bad_ciphertexts_and_keys_implicitly() {
             sender.shared_secret().as_bytes(),
             "{algorithm:?}: a corrupted ciphertext produced the sender's secret"
         );
-
-        let zero_key = decapsulate(
-            algorithm,
-            &PrivateKey::new(vec![0u8; row.private_key_bytes]),
-            sender.ciphertext(),
-        )
-        .expect("an all-zero decapsulation key must not error");
-        assert_ne!(
-            zero_key.as_bytes(),
-            sender.shared_secret().as_bytes(),
-            "{algorithm:?}: an all-zero key produced the sender's secret"
-        );
         assert_eq!(
-            zero_key.len(),
+            rejected.len(),
             row.shared_secret_bytes.expect("shared-secret length"),
             "{algorithm:?}: implicit rejection returned a short secret"
+        );
+
+        // Damage to the secret part leaves `ek` and `H(ek)` valid, so it still
+        // takes the implicit-rejection path rather than failing the hash check.
+        let mut bad_secret = pair.private_key().as_bytes().to_vec();
+        bad_secret[0] ^= 0x01;
+        let rejected_secret =
+            decapsulate(algorithm, &PrivateKey::new(bad_secret), sender.ciphertext())
+                .expect("secret-part corruption must reject implicitly");
+        assert_ne!(
+            rejected_secret.as_bytes(),
+            sender.shared_secret().as_bytes(),
+            "{algorithm:?}: a modified secret part produced the sender's secret"
+        );
+
+        // FIPS 203 §7.3: an all-zero decapsulation key fails the H(ek) check.
+        assert_eq!(
+            decapsulate(
+                algorithm,
+                &PrivateKey::new(vec![0u8; row.private_key_bytes]),
+                sender.ciphertext(),
+            )
+            .err(),
+            Some(PqError::MalformedKey),
+            "{algorithm:?}: an all-zero decapsulation key must fail the §7.3 hash check"
+        );
+    }
+}
+
+#[test]
+fn ml_kem_key_checks_enforce_modulus_and_hash() {
+    for algorithm in KEM_ALGORITHMS {
+        let pair = kem_fixture(algorithm);
+        let row = metadata(algorithm);
+        let sender = encapsulate(algorithm, pair.public_key()).expect("encapsulation");
+        let ek_len = row.public_key_bytes;
+        let dk_len = row.private_key_bytes;
+
+        for offset in [0, ek_len - 35] {
+            let mut at_max = pair.public_key().as_bytes().to_vec();
+            pack_coeff_pair(&mut at_max[offset..offset + 3], 3328, 3328);
+            assert!(
+                encapsulate(algorithm, &PublicKey::new(at_max)).is_ok(),
+                "{algorithm:?}: coefficient 3328 at offset {offset} must be accepted"
+            );
+
+            for (slot, low, high) in [("low", 3329, 0), ("high", 0, 3329)] {
+                let mut over = pair.public_key().as_bytes().to_vec();
+                pack_coeff_pair(&mut over[offset..offset + 3], low, high);
+                assert_eq!(
+                    encapsulate(algorithm, &PublicKey::new(over)).err(),
+                    Some(PqError::MalformedKey),
+                    "{algorithm:?}: coefficient 3329 in {slot} slot at offset {offset} must fail §7.2"
+                );
+            }
+        }
+
+        // The trailing 32-byte `rho` seed is not a polynomial coefficient.
+        let mut max_rho = pair.public_key().as_bytes().to_vec();
+        max_rho[ek_len - 32..].fill(0xff);
+        assert!(
+            encapsulate(algorithm, &PublicKey::new(max_rho)).is_ok(),
+            "{algorithm:?}: trailing rho bytes must not be range-checked"
+        );
+
+        let mut bad_hash = pair.private_key().as_bytes().to_vec();
+        bad_hash[dk_len - 64] ^= 0x01;
+        assert_eq!(
+            decapsulate(algorithm, &PrivateKey::new(bad_hash), sender.ciphertext()).err(),
+            Some(PqError::MalformedKey),
+            "{algorithm:?}: modified H(ek) must fail §7.3"
+        );
+
+        let mut bad_embedded_ek = pair.private_key().as_bytes().to_vec();
+        bad_embedded_ek[ek_len - 32] ^= 0x01;
+        assert_eq!(
+            decapsulate(
+                algorithm,
+                &PrivateKey::new(bad_embedded_ek),
+                sender.ciphertext(),
+            )
+            .err(),
+            Some(PqError::MalformedKey),
+            "{algorithm:?}: modified embedded ek must fail §7.3"
         );
     }
 }

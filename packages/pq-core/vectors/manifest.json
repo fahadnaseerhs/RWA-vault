@@ -132,7 +132,8 @@
       "name": "Differential oracle (separate process)",
       "upstream": "https://crates.io",
       "pinnedVersion": "pqcrypto-falcon 0.4.1, pqcrypto-mldsa 0.1.2, pqcrypto-mlkem 0.1.1",
-      "lockfile": "native/oracle/Cargo.toml",
+      "lockfile": "native/oracle/Cargo.lock",
+      "lockfileSha256": "28c6b2409b677fa1538ffd322a27fe5cf14833bccb8c926b890412e4c1ffef06",
       "crates": {
         "pqcrypto-falcon": "0.4.1",
         "pqcrypto-mldsa": "0.1.2",

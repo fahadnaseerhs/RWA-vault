@@ -12,7 +12,7 @@ updated: 2026-12-25
 
 **For the [[Coder Agent]].** The acceptance criteria are in [[Tasks/T5 - Benchmarks]] and the protocol is ADR 0010.
 Neither is repeated here. This note says how to build it. §2 lists points where the plan cannot work as written;
-**rulings B1–B5 are needed before the affected subtasks start.**
+**rulings B1–B5 were decided as recommended on 2026-12-27 (Q09 to Q13, option A).**
 
 ## 1. Objective
 
@@ -30,7 +30,7 @@ checks. No production API changes.
 
 ## 2. Where the plan needs a ruling
 
-| # | Affects | Problem | Recommended ruling |
+| # | Affects | Problem | Ruling |
 |---|---|---|---|
 | **B1** ([[Questions/Q09 - Do we time native benchmarks with criterion or our own harness\|Q09]]) | S5-01, S5-10 | ADR 0010 fixes warm-up and measured **iteration counts**. Criterion sets warm-up by **time**, and one sample normally averages many iterations. A p95 over those samples is not a p95 over single operations. | Replace criterion with a small harness (`harness = false`) that times each operation once with `Instant`. Keep the `--list` option that AC-S5-01 uses. |
 | **B2** ([[Questions/Q10 - How do we get accurate timing in the browser\|Q10]]) | S5-02 | Browsers round `performance.now()`. In Chrome the step is about 100 µs on an ordinary page and about 5 µs on a cross-origin-isolated page. The fastest ML-KEM operations may take a similar time. | Serve the page with COOP and COEP headers and refuse to run if `crossOriginIsolated` is false. Measure the timer step and record it. Mark a result `resolutionLimited` when its median is under 20 steps. |
@@ -38,14 +38,13 @@ checks. No production API changes.
 | **B4** ([[Questions/Q12 - Is T5 done if Falcon signing misses 500 ms on the phone\|Q12]]) | S5-12 | AC-S5-12(a) requires Falcon signing under 500 ms on A1 before T5 is `done`. ADR 0010 says a breach is "a finding to publish", not a failure. | T5 is done when the check runs and labels the result `met` or `breached`. The 2 MB and 25% checks still exit non-zero. |
 | **B5** ([[Questions/Q13 - How is a benchmark machine fingerprinted\|Q13]]) | S5-06 | "RAM bucket" is never defined, and a browser cannot see the CPU model. | Bucket = installed RAM rounded to the nearest of 4, 8, 16, 32, 64, 128 GB. A1 uses `deviceMemory`, `model`, core count and Android major version. D2 browser runs use the **native** scan of the same machine. |
 
-B1, B3 and B5 amend or clarify ADR 0010, which is Accepted, so they need a superseding or amending ADR. B4 changes
-the wording of AC-S5-12.
+B1, B3 and B5 amend or clarify ADR 0010 through ADR 0033. B4 changed the wording of AC-S5-12.
 
 **Decisions only Fahad can make:** which workstation is D2 and which handset is A1. Code can be built and tested
 with fixtures without them, but the first real D2 and A1 runs cannot happen.
 
-**Also note:** `browser-tests/run.mjs` fails today because it expects the removed `falconSign` export
-(see [[Specs/T4 - Conformance Build Spec]] §2). Build the benchmark on the generic `keygen`, `sign` and `verify`.
+**Order against T4:** the harness can be built now. Take the first ML-KEM figures only after the ML-KEM key checks of the
+2026-12-27 T4 `RULING` are in, because those checks add work to every encapsulation and decapsulation.
 
 ## 3. File layout
 

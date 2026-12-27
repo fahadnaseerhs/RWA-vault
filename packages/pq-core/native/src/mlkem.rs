@@ -4,6 +4,31 @@ use crate::traits::{KemScheme, RawEncapsulation, RawKeyPair};
 use crate::{Ciphertext, PqAlgorithm, PqError, PrivateKey, PublicKey, SharedSecret};
 use zeroize::Zeroize;
 
+/// The ML-KEM modulus (FIPS 203 §2.1).
+const Q: u16 = 3329;
+/// Length of the seed `rho`, of `H(ek)` and of `z`.
+const HASH_BYTES: usize = 32;
+
+/// FIPS 203 §7.2 modulus check. The caller has already checked the length.
+fn encapsulation_key_is_valid(ek: &[u8]) -> bool {
+    ek[..ek.len() - HASH_BYTES].chunks_exact(3).all(|bytes| {
+        let low = u16::from(bytes[0]) | (u16::from(bytes[1] & 0x0f) << 8);
+        let high = u16::from(bytes[1] >> 4) | (u16::from(bytes[2]) << 4);
+        low < Q && high < Q
+    })
+}
+
+/// FIPS 203 §7.3 hash check. Reads only the public parts of the key.
+fn decapsulation_key_is_valid(dk: &[u8], ek_bytes: usize) -> bool {
+    let ek_start = ek_bytes - HASH_BYTES;
+    let hash_start = ek_start + ek_bytes;
+    let ek = &dk[ek_start..hash_start];
+    let mut digest = [0u8; HASH_BYTES];
+    // SAFETY: `digest` holds the 32 bytes written; `ek` is valid for its length.
+    unsafe { crate::ffi::sha3_256(digest.as_mut_ptr(), ek.as_ptr(), ek.len()) };
+    digest == dk[hash_start..hash_start + HASH_BYTES]
+}
+
 macro_rules! mlkem_scheme {
     (
         $type:ident,
@@ -44,7 +69,9 @@ macro_rules! mlkem_scheme {
             }
 
             fn encapsulate(&self, public_key: &PublicKey) -> Result<RawEncapsulation, PqError> {
-                if public_key.len() != $pk_bytes {
+                if public_key.len() != $pk_bytes
+                    || !encapsulation_key_is_valid(public_key.as_bytes())
+                {
                     return Err(PqError::MalformedKey);
                 }
 
@@ -88,6 +115,9 @@ macro_rules! mlkem_scheme {
                 }
                 if ciphertext.len() != $ct_bytes {
                     return Err(PqError::MalformedCiphertext);
+                }
+                if !decapsulation_key_is_valid(private_key.as_bytes(), $pk_bytes) {
+                    return Err(PqError::MalformedKey);
                 }
 
                 let mut shared_secret = vec![0u8; $ss_bytes];

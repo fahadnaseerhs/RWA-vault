@@ -2,17 +2,17 @@
 type: decision
 id: M1-Q12
 module: M1
-status: open
+status: decided
 raised_by: researcher
 raised_on: 2026-12-25
-blocks: [S5-12]
+blocks: []
 recommendation: "A — done when measured and labelled"
-decision: ""
-decided_by: ""
-decided_on: ""
+decision: "A — done when measured and labelled met or breached"
+decided_by: "Fahad Naseer"
+decided_on: "2026-12-27"
 adr: none
 tags: [rwa-vault, decision, m1, t5]
-updated: 2026-12-25
+updated: 2026-12-27
 ---
 # Q12 — Is T5 done if Falcon signing takes longer than 500 ms on the phone?
 
@@ -30,6 +30,6 @@ updated: 2026-12-25
 **ADR or criteria affected:** none; rewords AC-S5-12(a).
 
 ## Decision
-> _Empty until Fahad decides._
+> **A, decided by Fahad Naseer on 2026-12-27.** T5 is done when Falcon signing on A1 is measured and labelled `met` or `breached`. A breach is published as a finding. The 2 MB and 25% checks still fail the build.
 
 Up: [[Decisions/Open Questions for Fahad]] · Related: [[Tasks/T5 - Benchmarks]], [[Specs/T5 - Benchmarks Build Spec]] (B4)

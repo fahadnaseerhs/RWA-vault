@@ -73,6 +73,10 @@ async function install(target, bytes) {
 }
 
 async function processSource(source, directory, checkOnly) {
+  if (source.lockfile) {
+    const bytes = await readFile(join(packageRoot, source.lockfile));
+    requireHash(source.lockfile, bytes, source.lockfileSha256);
+  }
   const missing = [];
   for (const file of source.files) {
     const target = join(directory, source.directory, file.path);

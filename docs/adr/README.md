@@ -37,8 +37,9 @@ The format and the rules governing this log are defined in [0001-record-format.m
 | [0030](0030-the-ms1-kyc-issuer-is-a-project-operated-simulat.md) | The MS1 KYC issuer is a project-operated simulated issuer                     | Reserved | M3     | Q25                    |
 | [0031](0031-vendor-onchain-id-by-copy-not-submodule.md)          | `onchain-id` is vendored by copy with a provenance script, not as a submodule | Reserved | M3     | Q26                    |
 | [0032](0032-conformance-sources-c-and-d.md)                      | Conformance Sources C and D: hash comparison and repeatable results only      | Reserved | M1     | M1-Q06, M1-Q07         |
+| [0033](0033-benchmark-harness-regression-and-fingerprint.md)     | Benchmark harness, regression check and machine fingerprint                   | Reserved | M1     | M1-Q09, M1-Q11, M1-Q13 |
 
-> **Protocol Rule:** Numbers 0001–0032 are allocated. The next ADR must be claimed as `0033` by committing a stub.
+> **Protocol Rule:** Numbers 0001–0033 are allocated. The next ADR must be claimed as `0034` by committing a stub.
 > `0028`–`0030` are **Reserved** stubs claimed 2026-11-11 for Q23–Q25; their full records are owed.
 > **Check this directory immediately before claiming a number** — this line has been stale before, and a stale
 > "next number" is how the three renumbers of 2026-10-27 happened.

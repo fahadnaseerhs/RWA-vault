@@ -2,17 +2,17 @@
 type: decision
 id: M1-Q09
 module: M1
-status: open
+status: decided
 raised_by: researcher
 raised_on: 2026-12-25
-blocks: [S5-01, S5-10]
+blocks: []
 recommendation: "A — our own harness"
-decision: ""
-decided_by: ""
-decided_on: ""
-adr: none
+decision: "A — our own timing harness, one timing per operation"
+decided_by: "Fahad Naseer"
+decided_on: "2026-12-27"
+adr: "0033"
 tags: [rwa-vault, decision, m1, t5]
-updated: 2026-12-25
+updated: 2026-12-27
 ---
 # Q09 — Do we time native benchmarks with criterion or our own small harness?
 
@@ -30,6 +30,6 @@ updated: 2026-12-25
 **ADR or criteria affected:** amends ADR 0010, which names criterion.
 
 ## Decision
-> _Empty until Fahad decides._
+> **A, decided by Fahad Naseer on 2026-12-27.** The native benchmark uses a small harness of our own that times each operation once and keeps every raw value. Criterion is not used.
 
 Up: [[Decisions/Open Questions for Fahad]] · Related: [[Tasks/T5 - Benchmarks]], [[Specs/T5 - Benchmarks Build Spec]] (B1)

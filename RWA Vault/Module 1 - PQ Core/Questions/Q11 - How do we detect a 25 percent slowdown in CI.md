@@ -2,17 +2,17 @@
 type: decision
 id: M1-Q11
 module: M1
-status: open
+status: decided
 raised_by: researcher
 raised_on: 2026-12-25
-blocks: [S5-12]
+blocks: []
 recommendation: "A — old and new in one job"
-decision: ""
-decided_by: ""
-decided_on: ""
-adr: none
+decision: "A — base and new commit measured in one job, on one machine"
+decided_by: "Fahad Naseer"
+decided_on: "2026-12-27"
+adr: "0033"
 tags: [rwa-vault, decision, m1, t5]
-updated: 2026-12-25
+updated: 2026-12-27
 ---
 # Q11 — How do we detect a 25% slowdown when GitHub may change the CPU?
 
@@ -30,6 +30,6 @@ updated: 2026-12-25
 **ADR or criteria affected:** clarifies ADR 0010.
 
 ## Decision
-> _Empty until Fahad decides._
+> **A, decided by Fahad Naseer on 2026-12-27.** The 25% check builds both commits and measures them on the same machine, alternating. It does not compare with a stored result.
 
 Up: [[Decisions/Open Questions for Fahad]] · Related: [[Tasks/T5 - Benchmarks]], [[Specs/T5 - Benchmarks Build Spec]] (B3)

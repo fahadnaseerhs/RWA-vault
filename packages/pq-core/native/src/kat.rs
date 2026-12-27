@@ -305,5 +305,11 @@ mod tests {
         let receiver =
             decapsulate(PqAlgorithm::MlKem768, &sk, first.ciphertext()).expect("decapsulation");
         assert_eq!(receiver.as_bytes(), first.shared_secret().as_bytes());
+
+        let bad_pk = PublicKey::new(vec![0xff; pk.len()]);
+        assert_eq!(
+            encapsulate_with_m(PqAlgorithm::MlKem768, &bad_pk, &message).err(),
+            Some(PqError::MalformedKey)
+        );
     }
 }

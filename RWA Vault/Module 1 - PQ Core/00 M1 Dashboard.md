@@ -6,7 +6,7 @@ updated: 2026-11-28
 
 > **Index only.** Status, progress and agent assignments live in each note's frontmatter. Open the link to see them.
 
-## 📊 Stage Progress (2026-11-28)
+## 📊 Stage Progress (2026-12-27)
 
 | Stage | Name | Tasks | Done | Status |
 |---|---|---|---|---|
@@ -14,12 +14,12 @@ updated: 2026-11-28
 | 1 | Crate skeleton & Falcon slice | 18 | **18** | ✅ 100% |
 | 2 | Full algorithm matrix | 17 | **17** | ✅ 100% |
 | 3 | Runtime adapters | 15 | **15** | ✅ 100% — **VERIFY ✅ 2026-11-28** (PR #70 merged) |
-| 4 | Conformance | 18 | 0 | 🟢 Unblocked — Fahad |
+| 4 | Conformance | 18 | **17** | 🟡 S4-18 waits for a green GitHub run |
 | 5 | Benchmarks | 12 | 0 | 🟢 Unblocked — Fahad |
 | 6 | ETHFALCON dispute verifier | 10 | 0 | ⬜ Blocked on S4 |
 | 7 | Release gate | 9 | 0 | ⬜ Final stage |
 
-**Overall: 53 / 102 tasks complete (52%)**
+**Overall: 70 / 102 tasks complete (69%)**
 
 ## 🧭 Navigation Hub
 - **[[Module 1 - PQ Core|📘 Module hub]]**
@@ -44,8 +44,10 @@ updated: 2026-11-28
 
 ## 🧵 Threads
 - [[Threads/Thread - T3 Runtime adapters|Thread T3 · Runtime adapters]] — closed with VERIFY ✅ (2026-11-28)
+- [[Threads/Thread - T4 Conformance|Thread T4 · Conformance]]
 
 ## 📌 Recent Milestones
+- **2026-12-27:** Researcher ruled on the Debugger's T4 findings; ML-KEM must refuse invalid keys. → [[Threads/Thread - T4 Conformance|Thread T4]]
 - **2026-11-28:** T3 VERIFY ✅ — PR #70 merged, all 13 AC pass. T4 and T5 unblocked.
 - **2026-11-24:** Q03 decided (B) — SLH-DSA signing split kept, encoded in S3-10.
 - **2026-11-22:** Hassan and Fawaz assigned T3 remainder / T4 / T5.

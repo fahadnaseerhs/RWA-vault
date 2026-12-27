@@ -292,6 +292,21 @@ describe("S3-10 contract equivalence (native vs wasm)", () => {
           () => native.decapsulate(algorithm, shortPrivateKey, encNative.ciphertext),
           () => wasm.decapsulate(algorithm, shortPrivateKey, encNative.ciphertext),
         );
+
+        // FIPS 203 §7.2 and §7.3 key checks → MALFORMED_KEY from both adapters.
+        const unreducedPublicKey = new Uint8Array(meta.publicKeyBytes).fill(0xff);
+        await expectSameCode(
+          "MALFORMED_KEY",
+          () => native.encapsulate(algorithm, unreducedPublicKey),
+          () => wasm.encapsulate(algorithm, unreducedPublicKey),
+        );
+        const brokenHashPrivateKey = Uint8Array.from(kp.privateKey);
+        brokenHashPrivateKey[meta.privateKeyBytes - 64] ^= 0x01;
+        await expectSameCode(
+          "MALFORMED_KEY",
+          () => native.decapsulate(algorithm, brokenHashPrivateKey, encNative.ciphertext),
+          () => wasm.decapsulate(algorithm, brokenHashPrivateKey, encNative.ciphertext),
+        );
       });
     }
   });

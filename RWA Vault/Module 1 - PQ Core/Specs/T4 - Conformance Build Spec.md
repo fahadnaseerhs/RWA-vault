@@ -91,7 +91,9 @@ ADR 0002, the external interface and pure signing. Count every skipped group wit
 - **First step:** print the number of cases per group and per context length. This settles R1 with evidence.
 - In sigVer, `Err(MalformedSignature)` counts as a rejection only when the vector has a wrong-length signature. Any
   other error is a failure, not a "false".
-- Key-check groups (`encapsulationKeyCheck`, `decapsulationKeyCheck`), if present, have no matching M1 API. Skip and report them.
+- Key-check groups (`encapsulationKeyCheck`, `decapsulationKeyCheck`): **run them.** An earlier version of this line said to skip
+  them, which was wrong: FIPS 203 §7.2 and §7.3 forbid running ML-KEM with an unchecked key. An invalid key gives
+  `MalformedKey`. See the 2026-12-27 `RULING` in [[Threads/Thread - T4 Conformance]].
 - SLH-DSA signing is slow. Run it in the optimised build and never in the addon (ADR 0005).
 
 ### 4.3 AES-256-CTR-DRBG (S4-05)
